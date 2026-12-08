@@ -501,14 +501,14 @@ CH.push({
 });
 
 CH.push({
-  id: 'hysteresis', group: 'Stage 1 · Electing the Fog Head', short: 'When to hand over', title: 'Why the handover threshold matters (hysteresis)',
+  id: 'handover', group: 'Stage 1 · Electing the Fog Head', short: 'When to hand over', title: 'When is a handover worth it?',
   simple: 'Handing over the Fog Head role means setting up a new controller and syncing every other drone. So the newcomer has to save more than that switch costs. A slightly better score isn\'t enough.',
   analogy: 'Think of a thermostat that waits until the room really cools down. That keeps the heater from clicking on and off all day.',
   why: 'Skip the handovers that gain you little and you save on control traffic while keeping service steady.',
   tech: 'A new Fog Head must first serve a minimum tenure. After that, a switch happens only if the gain G, the controller delay saved over a look-ahead horizon, beats the cost C of setup plus syncing state to the other N − 1 drones. If the Fog Head fails or runs low, it\'s replaced at once by the next drone in the ranking. The demo shows the idea with a simple score margin.',
   eq: 'switch  ⇔  G > C,    C = T_setup + (N − 1) · L_sync / R      (or Fog Head unavailable / low charge)',
   see: ['Follow each drone\'s score over time. Lower is better.', 'The shaded band sits just under the Fog Head\'s line. A challenger has to go below the band to take over.', 'Each gold post marks a handover. See how many you get with the band and how many you get without it.'],
-  links: [['How hysteresis works (Wikipedia)', 'https://en.wikipedia.org/wiki/Hysteresis', 'Start here']],
+  links: [],
   cam: [0, 30, 85], target: [0, 18, 0], dur: 16,
   build({scene: S, ui, out, v}) {
     const P = H.pal; S.add(H.ground(200));

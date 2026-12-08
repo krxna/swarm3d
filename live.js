@@ -7,7 +7,7 @@ CH.push({
   simple: 'Watch 20 drones over 4 busy areas check who should hold the radio every second. Each new job goes to a main drone with a backup. Simulate a failure of the radio holder and see how the swarm recovers.',
   analogy: null,
   why: 'You can see how the pieces from the earlier chapters work together in the full system.',
-  tech: 'Each period, Stage 1 takes noisy readings, filters them with Kalman per node and smooths the MEREC weights with Kalman too. Then come the KL gate (θ = 0.05), fixed-bound SPOTIS and margin hysteresis. For Stage 2, the demo uses a weighted stand-in for the trained attention-PPO policy that runs in Python (neural.py). It still screens candidates, messages the head and uses cold-backup failover.',
+  tech: 'Each period, Stage 1 takes noisy readings, filters them with Kalman per node and smooths the MEREC weights with Kalman too. Then come the KL gate (θ = 0.05), fixed-bound SPOTIS and a simple score margin standing in for the paper\u2019s gain-versus-cost handover check. For Stage 2, the demo uses a weighted stand-in for the trained attention-PPO policy that runs in Python (neural.py). It still screens candidates, messages the head and uses cold-backup failover.',
   eq: null,
   see: ['The orange-red drone with the beacon holds the radio (the head). Tier 1 is dark, Tier 2 is blue and failed drones go grey.', 'The brown rings mark IoT hotspots. They drift slowly and the swarm follows.', 'Little brown dots carry control messages to the radio holder. Orange-red packets take the job to the drone that was picked.'],
   links: [],

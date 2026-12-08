@@ -12,7 +12,7 @@ const H = {};
   H.V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   const PAL = {
-    light: {bg: '#d9ddd3', land: '#eef0ea', grid: '#c9cfc1', ink: '#191c17', t2: '#3f6d96', brown: '#8a5a33', mag: '#d4482a', good: '#2f7d4f', bad: '#b8342a', dim: '#9aa09a', gold: '#b88a14', amber: '#f0a43a', bone: '#ece8de', wood: '#4a2f20', brass: '#b8913f'},
+    light: {bg: '#f2ede1', land: '#fbf8f0', grid: '#e4dcc8', ink: '#191c17', t2: '#3f6d96', brown: '#8a5a33', mag: '#d4482a', good: '#2f7d4f', bad: '#b8342a', dim: '#9aa09a', gold: '#b88a14', amber: '#f0a43a', bone: '#ece8de', wood: '#4a2f20', brass: '#b8913f'},
     dark: {bg: '#121411', land: '#1b1f1a', grid: '#2b3129', ink: '#e9ebe4', t2: '#86acd2', brown: '#cf9461', mag: '#ff6a45', good: '#5cc48a', bad: '#ff6b5a', dim: '#596059', gold: '#e8b93a', amber: '#ffb347', bone: '#ece8de', wood: '#3a2418', brass: '#c9a24e'},
   };
   H.isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
@@ -44,7 +44,7 @@ const H = {};
     spr.renderOrder = 10;
     spr.set = t => {
       if (t === spr.userData.t) return spr; spr.userData.t = t;
-      const font = `${bold ? 800 : 600} 64px Archivo, system-ui, sans-serif`;
+      const fam = getComputedStyle(document.documentElement).getPropertyValue('--label').trim() || 'system-ui', font = `${bold ? 700 : 500} 64px ${fam}, system-ui, sans-serif`;
       g.font = font; const lines = String(t).split('\n');
       const w = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))) + 36, h = lines.length * 76 + 20;
       c.width = w; c.height = h; g.font = font; g.textBaseline = 'middle';
@@ -108,6 +108,7 @@ const APP = {};
   const $ = id => document.getElementById(id);
   const camFrom = new THREE.Vector3(), camTo = new THREE.Vector3(), tgFrom = new THREE.Vector3(), tgTo = new THREE.Vector3();
   let camK = 1;
+  const seen = new Set();
   const beatOf = id => BEATS.findIndex(b => b.deeper.ids.includes(id));
   const order = () => BEATS.flatMap(b => b.deeper.ids).map(id => CH.findIndex(c => c.id === id)).filter(k => k >= 0);
 
@@ -180,7 +181,10 @@ const APP = {};
     $('bh').textContent = b.head; $('bb').textContent = b.body;
     $('bc').innerHTML = b.clever; $('deeper').textContent = b.deeper.label;
     $('bfig').innerHTML = '';
-    $('stepname').textContent = `Step ${i + 1} of ${BEATS.length} · ${b.short}`;
+    $('stepname').innerHTML = `Step ${i + 1}<span>${b.short}</span>`;
+    $('kick').textContent = b.method || ''; $('kick').hidden = !b.method;
+    $('strip').hidden = !b.steps;
+    $('strip').innerHTML = (b.steps || []).map((s, k) => `<li data-c="${s.id}"${s.pre ? ' class="pre"' : ''}><span class="n">${s.pre ? '\u2713' : k + 1}</span><div><b>${s.name}</b><small>${s.note}</small></div><span class="chip">${s.chip}</span></li>`).join('');
     seek(i, RM || paused ? b.key : 0);
     $('bfig').innerHTML = built['story' + i].fig;
     document.querySelectorAll('#prog button').forEach((el, k) => { el.setAttribute('aria-current', k === i ? 'step' : 'false'); el.style.setProperty('--f', k < i ? 1 : 0); });
@@ -197,6 +201,7 @@ const APP = {};
     const fromStory = view !== 'concept';
     setView('concept'); if (i === cur && !fromStory) return; cur = i;
     const ch = CH[i], entry = get('concept', i), bk = beatOf(ch.id);
+    if (!seen.has(ch.id)) { seen.add(ch.id); $('seen').textContent = seen.size; $('seenbar').style.width = (seen.size / CH.length * 100) + '%'; $('toastname').textContent = ch.short; const tt = $('toast'); tt.classList.remove('show'); void tt.offsetWidth; tt.classList.add('show'); }
     $('title').textContent = ch.title;
     $('simple').textContent = ch.simple;
     $('analogy').textContent = ch.analogy || ''; $('analogy').hidden = !ch.analogy;
@@ -252,7 +257,9 @@ const APP = {};
       camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
-    $('prog').innerHTML = BEATS.map((b, k) => `<button data-k="${k}" aria-label="${b.short}"><span>${b.short}</span><i></i></button>`).join('');
+    $('prog').innerHTML = BEATS.map((b, k) => `<button data-k="${k}"><img src="${b.img}" alt=""><span><em>${String(k + 1).padStart(2, '0')}</em>${b.short}</span><i></i></button>`).join('');
+    $('total').textContent = CH.length;
+    $('strip').onclick = e => { const li = e.target.closest('li'); if (li) concept(CH.findIndex(c => c.id === li.dataset.c)); };
     $('prog').onclick = e => { const b = e.target.closest('button'); if (b) story(+b.dataset.k); };
     $('prev').onclick = () => story(cur - 1);
     $('next').onclick = () => cur === BEATS.length - 1 ? end() : story(cur + 1);
@@ -293,6 +300,7 @@ const APP = {};
           if (localT > b.dur) { if (cur < BEATS.length - 1) story(cur + 1); else end(); }
         }
         const c = b.cam(localT); camera.position.set(...c.p); camera.lookAt(...c.t);
+        if (b.steps) { const tt = b.cycle ? localT % b.cycle : localT; let k = -1; b.steps.forEach((s, j) => { if (!s.pre && tt >= s.at) k = j; }); document.querySelectorAll('#strip li:not(.pre)').forEach((el, j) => { el.classList.toggle('on', j < k); el.classList.toggle('now', j === k); }); }
         const f = Math.min(1, localT / b.dur); const el = document.querySelector(`#prog button[data-k="${cur}"]`); if (el) el.style.setProperty('--f', f);
       } else {
         if (camK < 1) { camK = Math.min(1, camK + dt / 1.2); const k = H.ease(camK); camera.position.lerpVectors(camFrom, camTo, k); controls.target.lerpVectors(tgFrom, tgTo, k); }
