@@ -136,11 +136,60 @@ const APP = {};
     const ctx = {
       scene, v: entry.v, camera: () => camera, canvas: () => renderer.domElement,
       ui: defs => { entry.ui = defs; defs.forEach(d => { if (d.type === 'range') entry.v[d.id] = d.value; }); },
-      out: html => { if (html !== entry.out) { entry.out = html; if (view === 'concept' && cur === i) $('readout').innerHTML = html; } },
+      out: html => { if (dry) return; if (html !== entry.out) { entry.out = html; if (view === 'concept' && cur === i) $('readout').innerHTML = html; } },
     };
     entry.update = ch.build(ctx) || (() => {});
+    if (!dry) outline(scene);
     return entry;
   }
+  // blueprint look: thin ink edges on solid boxes (fading ones are skipped so no ghost edges linger)
+  function outline(scene) {
+    const m = H.lineMat(H.pal.ink, 0.35), boxes = [];
+    scene.traverse(o => { if (o.isMesh && o.geometry.type === 'BoxGeometry' && !o.material.transparent) boxes.push(o); });
+    boxes.forEach(o => o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry), m)));
+  }
+  // frame each concept so the whole model is in view: dry-run the scene through its animation once,
+  // take the union of everything it draws (minus the floor), then pull the camera back along the
+  // scene's own viewing angle until every corner of that box is on screen
+  let dry = false;
+  const bounds = {};
+  function boundsOf(i) {
+    if (bounds[i]) return bounds[i];
+    dry = true; const e = buildConcept(i); dry = false;
+    const box = new THREE.Box3(), b = new THREE.Box3();
+    const grow = () => { e.scene.updateMatrixWorld(true); e.scene.traverseVisible(o => {
+      const g = o.geometry; if (!g || !(o.isMesh || o.isSprite || o.isLine)) return;
+      if (g.type === 'PlaneGeometry' && g.parameters.width >= 100) return;
+      if (!g.boundingBox) g.computeBoundingBox();
+      b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); if (isFinite(b.min.x) && b.max.x - b.min.x < 2000) box.union(b);
+    }); };
+    for (let t = 0.25; t <= CH[i].dur; t += 0.25) { e.update(0.25, t); grow(); }
+    return bounds[i] = box;
+  }
+  function frame(i) {
+    const box = boundsOf(i), c = box.getCenter(new THREE.Vector3()), ch = CH[i];
+    const dir = new THREE.Vector3(...ch.cam).sub(new THREE.Vector3(...(ch.target || [0, 0, 0]))).normalize();
+    const pts = [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+    const cam = camera.clone(), p = new THREE.Vector3();
+    cam.clearViewOffset(); cam.updateProjectionMatrix();
+    const fits = d => { cam.position.copy(c).addScaledVector(dir, d); cam.lookAt(c); cam.updateMatrixWorld();
+      return pts.every(q => { p.copy(q).applyMatrix4(cam.matrixWorldInverse); if (p.z > -1) return false; p.copy(q).project(cam); return Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.9; }); };
+    let lo = 1, hi = 4000; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; fits(m) ? hi = m : lo = m; }
+    return {pos: c.clone().addScaledVector(dir, hi), target: c};
+  }
+  // the scripted story cameras were tuned for one screen; scale every move by one factor so the
+  // whole board (plinth, base and drones) fits the stage at the current aspect
+  let SK = 1;
+  function fitStory() {
+    const c0 = BEATS[0].cam(0), t = new THREE.Vector3(...c0.t), p0 = new THREE.Vector3(...c0.p), base = p0.distanceTo(t), dir = p0.sub(t).normalize();
+    const box = new THREE.Box3(new THREE.Vector3(-128, -74, -128), new THREE.Vector3(128, 50, 128));
+    const pts = [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+    const cam = camera.clone(), q = new THREE.Vector3();
+    const fits = d => { cam.position.copy(t).addScaledVector(dir, d); cam.lookAt(t); cam.updateMatrixWorld(); return pts.every(v => { q.copy(v).project(cam); return Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.93; }); };
+    let lo = 50, hi = 3000; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; fits(m) ? hi = m : lo = m; }
+    SK = hi / base;
+  }
+  const storyCam = c => { const t = c.t; camera.position.set(t[0] + (c.p[0] - t[0]) * SK, t[1] + (c.p[1] - t[1]) * SK, t[2] + (c.p[2] - t[2]) * SK); return t; };
   function buildBeat(i) {
     const b = BEATS[i], scene = new THREE.Scene();
     H.reseed(5 + i * 31);
@@ -173,6 +222,9 @@ const APP = {};
 
   function setView(v) {
     view = v; $('app').dataset.view = v;
+    $('stageL').textContent = v === 'concept' ? 'Live model' : 'Simulation';
+    $('stageR').textContent = v === 'concept' ? 'Drag to turn \u00b7 scroll to zoom' : 'Scene and timing are illustrative \u00b7 every number is from the paper';
+    $('reset').hidden = v !== 'concept';
     controls.enabled = v === "concept";
     APP.resize && APP.resize();
     $('end').hidden = true; ended = false;
@@ -201,7 +253,7 @@ const APP = {};
     $('bfig').innerHTML = built['story' + i].fig;
     APP.resize();
     progress(); $('next').setAttribute('aria-label', 'Next: ' + nameOf(SEQ[pos() + 1]));
-    const c = b.cam(localT); camera.position.set(...c.p); controls.target.set(...c.t); camK = 1;
+    const c = b.cam(localT); controls.target.set(...storyCam(c)); camK = 1;
     if (!fromHash) history.replaceState(null, '', location.hash === '#film' ? '#film' : '#' + b.id);
   }
   function end() {
@@ -234,7 +286,7 @@ const APP = {};
     const nx = SEQ[pos() + 1]; $('cnext').innerHTML = pos() < 0 ? 'Back to the path \u2192' : `Next: ${nameOf(nx)} \u2192`;
     $('concept').scrollTop = 0; $('app').scrollIntoView({block: 'start'});
     camFrom.copy(camera.position); tgFrom.copy(controls.target);
-    camTo.set(...ch.cam); tgTo.set(...(ch.target || [0, 0, 0])); camK = fromStory ? 0.999 : 0;
+    const f = frame(i); camTo.copy(f.pos); tgTo.copy(f.target); camK = fromStory ? 0.999 : 0;
     if (fromStory) { camera.position.copy(camTo); controls.target.copy(tgTo); camK = 1; }
     if (!fromHash) history.replaceState(null, '', '#' + ch.id);
   }
@@ -268,9 +320,8 @@ const APP = {};
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
     const resize = APP.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
       // story on a wide screen: push the scene centre right, clear of the placard
-      if (view === "story" && w > 800) camera.setViewOffset(w, h, $('bfig').innerHTML ? -w * 0.03 : -w * 0.2, 0, w, h); else camera.clearViewOffset();
-      camera.updateProjectionMatrix(); };
-    const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+      camera.updateProjectionMatrix(); fitStory(); };
+    const ro = new ResizeObserver(() => { resize(); if (view === 'concept' && camK >= 1) { const f = frame(cur); camera.position.copy(f.pos); controls.target.copy(f.target); } }); ro.observe(canvas); resize();
     // the app sits below the hero: hold the story clock and skip rendering while it's off screen
     new IntersectionObserver(([e]) => inView = e.isIntersecting, {threshold: .15}).observe($('app'));
     APP.story = story; APP.concept = concept; APP.state = () => ({view, cur, ended, chapter: chapterOf()});
@@ -291,6 +342,7 @@ const APP = {};
     $('toStory').onclick = () => { if (view === 'concept') story(Math.max(0, beatOf(CH[cur] && CH[cur].id))); };
     $('toIndex').onclick = () => { $('index').hidden = false; };
     $('closeIndex').onclick = () => { $('index').hidden = true; };
+    $('reset').onclick = () => { if (view !== 'concept') return; const f = frame(cur); camFrom.copy(camera.position); tgFrom.copy(controls.target); camTo.copy(f.pos); tgTo.copy(f.target); camK = 0; };
     $('cprev').onclick = () => go(-1); $('cnext').onclick = () => go(1);
     $('chips').onclick = e => { const t = e.target.closest('button,li'); if (!t) return; if (t.dataset.b) story(+t.dataset.b); else if (t.dataset.k) concept(+t.dataset.k); else if (t.dataset.c) concept(CH.findIndex(c => c.id === t.dataset.c)); };
     addEventListener('keydown', e => {
@@ -320,7 +372,7 @@ const APP = {};
           localT += dt; e.update(dt, localT);
           if (localT > b.dur) seek(cur, 0);
         }
-        const c = b.cam(localT); camera.position.set(...c.p); camera.lookAt(...c.t);
+        camera.lookAt(...storyCam(b.cam(localT)));
         if (b.steps) { const tt = b.cycle ? localT % b.cycle : localT; let k = -1; b.steps.forEach((s, j) => { if (!s.pre && tt >= s.at) k = j; }); document.querySelectorAll('#strip li:not(.pre)').forEach((el, j) => { el.classList.toggle('on', j < k); el.classList.toggle('now', j === k); }); }
       } else {
         if (camK < 1) { camK = Math.min(1, camK + dt / 1.2); const k = H.ease(camK); camera.position.lerpVectors(camFrom, camTo, k); controls.target.lerpVectors(tgFrom, tgTo, k); }

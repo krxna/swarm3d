@@ -1,7 +1,7 @@
 // One 3D scene per concept. Each build(ctx) adds to ctx.scene and returns update(dt, t).
 {
 const {V, clamp, lerp} = H;
-const CC = ['#2a8c55', '#3f8ea6', '#7a5cc2', '#e0a100', '#c63b2b', '#a8551b'];
+const CC = ['#2f5d3a', '#3f6d96', '#7d6a8f', '#e09a1e', '#d9532c', '#8a5a33']; // site palette: go, spare, plum, task, head, brown
 const CN = ['Battery left', 'Memory free', 'Chance of staying online', 'Control lag', 'Work in line', 'Flight time left'];
 const CK = ['E', 'ME', 'R', 'D', 'WL', 'T'];
 const BEN = [true, true, true, false, false, true];

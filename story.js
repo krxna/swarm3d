@@ -80,8 +80,8 @@ function world(S, {n = 12, cloud = false} = {}) {
   if (cloud) {
     const c = new THREE.Group(), m = H.mat(H.isDark() ? '#7d837b' : '#aeb3a8');
     [[0, 0, 0, 26, 18, 26], [30, -4, 6, 22, 10, 20], [-28, -5, 0, 20, 8, 24]].forEach(([x, y, z, w, h, d]) => c.add(H.at(H.box(w, h, d, m), x, y, z)));
-    c.position.set(40, 30, -520); S.add(c); W.cloud = c;
-    S.add(H.at(TAG('Faraway data centre'), 40, 40, -520));
+    c.position.set(-250, 40, -300); S.add(c); W.cloud = c;
+    S.add(H.at(TAG('Faraway data centre'), -250, 50, -300));
   }
   W.update = dt => {
     W.t += dt;
