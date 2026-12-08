@@ -30,11 +30,11 @@ const axisLabel = (S, text, x, y, z, o) => S.add(H.at(H.label(text, o), x, y, z)
 
 // ======================= THE SYSTEM =======================
 CH.push({
-  id: 'fog', group: 'How the swarm works', short: 'Computing nearby', title: 'Computing right where the drones are (fog computing)',
-  simple: 'Sensors and cameras can only do so much on their own. When a job takes more computing power, they send it to a drone hovering nearby and skip the trip to a faraway data centre in the cloud.',
-  analogy: 'Think of asking a friend who\'s right there with you. It beats mailing a letter to head office.',
-  why: 'With less distance to cover, the answer gets back sooner. The drones can fly over to whichever devices are busiest, too.',
-  tech: 'Fog computing puts computing power between the IoT devices and the cloud. Here, 20 UAVs serve as mobile fog nodes over four busy IoT areas. That shortens the upload path and cuts round-trip delay.',
+  id: 'fog', group: 'How the swarm works', short: 'Computing nearby', title: 'Why do the computing nearby? (Fog computing)',
+  simple: 'A sensor or camera can collect data, but it might not have enough computing power to process it on its own. Normally, it could send the data to a cloud server. Here, it has another option: send it to one of the drones flying nearby.',
+  analogy: 'If there’s a computer right above you that can do the job, why send the data all the way to a distant server?',
+  why: 'The data has a shorter trip to make, which can help the answer come back sooner. And because these computers can fly, they can move closer to the areas where demand is highest.',
+  tech: 'Fog computing brings an intermediate layer of computing between IoT devices and the cloud. In this setup, 20 UAVs act as mobile fog nodes across four IoT hotspots, shortening the upload path and reducing round-trip delay.',
   see: ['Watch the device in the middle send the same job along two paths.', 'The <b>orange-red</b> packet takes the short trip to a drone and back.', 'The <b>brown</b> packet goes up to the cloud and takes much longer to get back.'],
   links: [['What fog computing means (Wikipedia)', 'https://en.wikipedia.org/wiki/Fog_computing', 'Start here'], ['How fog computing fits into IoT (Bonomi et al., 2012)', 'https://doi.org/10.1145/2342509.2342513', 'Research paper']],
   cam: [75, 40, 85], target: [0, 20, -30], dur: 14,
@@ -60,17 +60,17 @@ CH.push({
         F.add(src.clone(), cloud, 3, H.sph(1.3, P.brown), 30, () => F.add(cloud.position.clone(), src, 3, H.sph(1.3, P.brown), 30, () => tCloud = t - start));
       }
       const el = x => x == null ? `${(t - start).toFixed(1)} s\u2026` : `${x.toFixed(1)} s \u2713`;
-      out(`<b>Time there and back</b><br>Nearby drone ${el(tFog)} &nbsp;\u00b7&nbsp; Cloud ${el(tCloud)}<br><small>We slow both trips down so you can see the difference. Watch how their times compare.</small>`);
+      out(`<b>Round-trip time</b><br>Nearby drone ${el(tFog)} &nbsp;\u00b7&nbsp; Cloud ${el(tCloud)}<br><small>Both trips are slowed down for the animation. Compare the time each one takes.</small>`);
     };
   },
 });
 
 CH.push({
   id: 'tiers', group: 'How the swarm works', short: 'Tier 1 and Tier 2', title: 'How do drones get sorted into tiers?',
-  simple: 'The drones carry different computers. Rank them by hardware and you get two groups: Tier 1 on top, Tier 2 below.',
-  analogy: 'If you were sorting runners, you\'d go by their times. The colour of their shirts wouldn\'t tell you much.',
-  why: 'The tiers come from measured computing speed, so a stronger drone really does compute faster.',
-  tech: 'Every UAV gets its own clock (1.5–3.0 GHz), throughput (12–24k MIPS), RAM (2–8 GB) and storage (4–8 GB). The swarm is split into two tiers by rank, and each drone\'s tier becomes the hardware-tier feature H_j that Stage 2 looks at.',
+  simple: 'Not all the drones carry the same hardware. We rank them by their computing capability and divide the swarm into two groups. The more powerful half forms Tier 1, and the other half forms Tier 2.',
+  analogy: 'Two drones can look identical in the air and still take very different amounts of time to run the same computation.',
+  why: 'The tier tells us something about how quickly a drone can process a task. It’s a useful piece of information when we’re deciding where to send work.',
+  tech: 'Each UAV has its own processor clock speed (1.5–3.0 GHz), throughput (12–24k MIPS), RAM (2–8 GB) and storage (4–8 GB). After ranking the drones, we divide them into two tiers. Stage 2 uses the resulting hardware-tier feature H_j when making task assignments.',
   eq: 'H_j = η_j / 2      (η_j = hardware tier, 2 tiers by rank)',
   see: ['Each drone gets a column. The taller it is, the faster the drone computes.', 'Watch the row shuffle and then line up from tallest to shortest.', 'The first 10 go dark for Tier 1. The rest turn blue for Tier 2.'],
   links: [['How to count instructions per second (Wikipedia)', 'https://en.wikipedia.org/wiki/Instructions_per_second', 'Start here']],
@@ -109,10 +109,10 @@ CH.push({
 
 CH.push({
   id: 'channel', group: 'How the swarm works', short: 'Signal & upload time', title: 'Why jobs upload faster over a stronger signal',
-  simple: 'A device uploads its job to the drone over radio. Put more distance between them and the signal gets weaker, so the upload takes longer.',
-  analogy: 'Think of calling to someone across a field. The farther away they are, the more often you have to say things twice.',
-  why: 'Every upload eats into the time you have to finish the job. Where the drone hovers matters for that reason.',
-  tech: 'The air-to-ground link uses line of sight, with a path-loss exponent of 2.3 and a 2 GHz carrier. Shannon capacity gives the rate for a 30 MHz band with thermal noise kTB at 290 K. Divide the payload in bits by that rate to get upload time.',
+  simple: 'Before a drone can compute anything, the device has to send it the data. In our radio model, the farther the drone is from the device, the weaker the received signal becomes. That reduces the data rate and makes the upload take longer.',
+  analogy: 'Imagine trying to hold a conversation with someone who keeps walking farther away. Communicating gets harder as the distance grows.',
+  why: 'The time spent uploading is time we no longer have for computing. So even a powerful drone may be a poor choice if it’s too far away.',
+  tech: 'We model the air-to-ground link as line of sight, with a path-loss exponent of 2.3 and a carrier frequency of 2 GHz. Shannon capacity gives us the data rate for a 30 MHz band with thermal noise kTB at 290 K. Once we know that rate, upload time is simply the payload size in bits divided by the rate.',
   eq: 'g = \u03c5\u2081 \u00b7 d^(\u22122.3)     TR = B \u00b7 log\u2082(1 + g\u00b7P_tx / N\u2080)     T_up = size / TR',
   see: ['Try the slider to move the drone farther from the device.', 'The rings spread out and fade as the signal gets weaker.', 'The tall column shows the data rate. When it goes up, the little cubes carrying data move faster.'],
   links: [['How Shannon–Hartley gives the channel rate (Wikipedia)', 'https://en.wikipedia.org/wiki/Shannon%E2%80%93Hartley_theorem', 'Start here'], ['How signals fade in free space (Wikipedia)', 'https://en.wikipedia.org/wiki/Free-space_path_loss', 'Start here']],
@@ -145,10 +145,10 @@ CH.push({
 
 CH.push({
   id: 'energy', group: 'How the swarm works', short: 'Power in the air', title: 'What does flight cost, and how long can you stay up?',
-  simple: 'Just staying airborne takes energy. Here’s the odd part. Moving slowly uses less power than hovering in place, and going fast takes a lot more.',
-  analogy: 'Think about being in a pool. Treading water is tiring, a gentle glide is easier, and a sprint wears you out.',
-  why: 'A drone can only work while its battery keeps it flying. Energy coverage time, how long it can keep serving at its current drain, is one of the six things the swarm weighs when it picks the Fog Head.',
-  tech: 'The rotary-wing model from Zeng et al. (2019) adds blade-profile, induced and parasitic power. With the paper\'s settings, hovering draws P₀ + Pᵢ = 870.5 W and cruising at 12 m/s about 779 W. Computing takes only 10 W, so flight dominates the energy budget.',
+  simple: 'A drone spends energy just staying in the air. Interestingly, under the flight model we use, flying slowly can actually use less power than hovering. Fly much faster, though, and the power needed starts climbing again.',
+  analogy: 'Staying in one spot isn’t necessarily the cheapest way for a rotorcraft to stay airborne. The power curve below shows why that matters.',
+  why: 'A drone might have enough charge for a task but not enough to keep coordinating the swarm for long. We account for that using energy coverage time: how much longer it can serve at its current rate of energy use. It’s one of the six criteria for choosing a Fog Head.',
+  tech: 'We use the rotary-wing power model from Zeng et al. (2019), which accounts for blade-profile, induced and parasitic power. With the parameters in our paper, a drone consumes P₀ + Pᵢ = 870.5 W while hovering and about 779 W at 12 m/s. Computing consumes just 10 W, so flight accounts for most of the energy budget.',
   eq: 'P(V) = P\u2080(1 + 3V\u00b2/U\u00b2) + P\u1d62(\u221a(1 + V\u2074/4v\u2080\u2074) \u2212 V\u00b2/2v\u2080\u00b2)^\u00bd + \u00bd\u00b7d\u2080\u03c1A\u00b7V\u00b3     ECT = E / P',
   see: ['Speed runs across the chart and power runs up it.', 'The drone circles at the speed you set. The dot shows how much power that takes.', 'Turn up the power and the battery drains faster. You\'re seeing that happen at 60× speed.'],
   links: [['Using less energy in rotary-wing flight (Zeng et al., 2019)', 'https://doi.org/10.1109/TWC.2019.2902559', 'Research paper']],
@@ -182,10 +182,10 @@ CH.push({
 
 CH.push({
   id: 'reliability', group: 'How the swarm works', short: 'Odds of finishing', title: 'What if a drone breaks down mid-job?',
-  simple: 'Reliability is the chance a task finishes without the drone\'s computer or its radio link failing. The longer the task computes and the longer it takes to upload, the more chances something has to go wrong.',
-  analogy: 'It\'s like having a spare key. Losing one is a pain, but how often do you lose both at once?',
-  why: 'The swarm weighs reliability when it picks the Fog Head. In Stage 2, every task also gets a primary drone and a separate backup, so a failure has somewhere to go.',
-  tech: 'Compute failures arrive at rate λ_j and link failures at rate μ_j, and both differ for every UAV. Task reliability falls exponentially with time spent computing (l_k / F_j) and time spent uploading (B_k / TR).',
+  simple: 'What are the chances that a drone can finish its task without its computer or radio link failing? That’s what we call reliability. The more time a task spends uploading and computing, the longer it’s exposed to potential failures.',
+  analogy: 'A spare key is useful because losing the first one doesn’t necessarily leave you locked out.',
+  why: 'Reliability is one of the criteria for selecting the Fog Head. We also give every task a separate backup drone in Stage 2, so a single failure doesn’t have to mean losing the task.',
+  tech: 'We model compute failures at rate λ_j and link failures at rate μ_j, with rates that vary from one UAV to another. Reliability decreases exponentially with the time spent computing (l_k / F_j) and uploading (B_k / TR).',
   eq: 'R_k,j = exp(−λ_j · l_k / F_j − μ_j · B_k / TR_i,j)',
   see: ['There are 12 pairs. In each, the main drone is on the left and its backup is on the right.', 'Drones drop out at random. A pair\'s link only goes red when both drones are down.', 'Dark shows the odds for one drone. Orange-red shows the odds with a backup.'],
   links: [['How the exponential distribution works (Wikipedia)', 'https://en.wikipedia.org/wiki/Exponential_distribution', 'Start here'], ['How engineers build in redundancy (Wikipedia)', 'https://en.wikipedia.org/wiki/Redundancy_(engineering)', 'Start here']],
@@ -234,10 +234,10 @@ CH.push({
 
 CH.push({
   id: 'workload', group: 'How the swarm works', short: 'Jobs & free memory', title: 'How much work is waiting, and how much room is left?',
-  simple: 'Workload tells you how much is on a drone\'s to-do list. Memory efficiency tells you how much space it has left for new jobs. Both shift as work comes in and gets done.',
-  analogy: 'Picture two cashiers who get the same line of customers. The quicker one keeps the line short while the other falls behind.',
-  why: 'A drone that\'s swamped and out of memory is a poor place to send the next job. It\'d make a poor Fog Head, too.',
-  tech: 'W_j adds up the CPU cycles queued on drone j and counts against it. ME_j combines free primary memory and free storage, weighted by α and β, then normalised and clipped to [0, 1].',
+  simple: 'A drone has two practical limits: how much work it already has waiting, and how much memory it has available. Workload measures the former; memory efficiency describes the latter. Both change as tasks arrive and finish.',
+  analogy: 'Think of two checkout counters getting the same number of customers. If one cashier works faster, the queue at that counter is likely to stay shorter.',
+  why: 'Sending more work to a drone with a long queue and little memory left can make delays worse. We wouldn’t want that drone coordinating the rest of the swarm either.',
+  tech: 'Workload W_j is the sum of the CPU cycles queued on drone j. A higher workload counts against it. Memory efficiency ME_j combines available primary memory and storage, using weights α and β. We normalise the result and clip it to the range [0, 1].',
   eq: 'W_j = Σ queued cycles     ME_j = clip([α(MP_tot − MP_occ) + β(MS_tot − MS_occ)] / ME_norm, 0, 1)',
   see: ['Both drones get the very same jobs.', 'The stacks are their queues. Each block is a job.', 'The flat bar shows memory, dark for used and light for free. Watch the weaker drone on the right fall behind.'],
   links: [['How queues behave (Wikipedia)', 'https://en.wikipedia.org/wiki/Queueing_theory', 'Start here']],
@@ -274,10 +274,10 @@ CH.push({
 // ======================= STAGE 1 =======================
 CH.push({
   id: 'criteria', group: 'Stage 1 · Electing the Fog Head', short: 'The six readings', title: 'What the swarm asks each drone',
-  simple: 'Each drone reports six numbers so the swarm can pick its Fog Head. For four of them, like battery, higher is better. For the other two, delay and workload, lower is better.',
-  analogy: 'Think of a job application with six boxes to fill out.',
-  why: 'The Fog Head coordinates the whole swarm. You want one that\'s healthy, answers quickly, has room for more work and can stay in the air.',
-  tech: 'The six criteria are residual energy E_res (+), memory efficiency ME (+), reliability R (+), controller-service delay D_ctrl (−), workload W (−) and energy coverage time ECT (+). Stack one row per available drone and you get the decision matrix X(t).',
+  simple: 'If you had to choose one drone to coordinate the swarm, what would you want to know about it? We ask each drone for six readings. For four of them, including remaining energy, higher is better. For delay and workload, we want lower values.',
+  analogy: 'A full battery is useful, but it doesn’t tell you whether the drone is reliable, responsive or already overloaded. We need the full picture.',
+  why: 'The Fog Head has to handle requests from the entire swarm. We want a drone that can respond quickly, has resources to spare, is reliable and can stay airborne long enough to do the job.',
+  tech: 'We use six criteria: residual energy E_res (+), memory efficiency ME (+), reliability R (+), controller-service delay D_ctrl (−), workload W (−) and energy coverage time ECT (+). Each available UAV contributes one row to the decision matrix X(t). The plus and minus signs indicate whether higher or lower values are preferable.',
   eq: 'x_j(t) = [E_res, ME, R, D_ctrl, W, ECT]      X(t) = one row per available UAV',
   see: ['Look for six coloured bars around each drone, one for each criterion.', 'The bars move as the battery runs down and jobs come and go.', 'The key tells you what each colour means.'],
   links: [['How to weigh several criteria (Wikipedia)', 'https://en.wikipedia.org/wiki/Multiple-criteria_decision_analysis', 'Start here']],
@@ -301,10 +301,10 @@ CH.push({
 
 CH.push({
   id: 'kalman', group: 'Stage 1 · Electing the Fog Head', short: 'Smoothing with Kalman', title: 'How a Kalman filter settles jumpy readings',
-  simple: 'Readings jump around as drones fly and tasks pile up. A Kalman filter keeps a best guess for each reading and nudges it a fixed fraction of the way toward every new value.',
-  analogy: 'Imagine a bathroom scale that jumps around. If one reading looks odd, you take it in context with what you already know.',
-  why: 'Smoothing keeps one bad reading from making the swarm change its Fog Head for no good reason.',
-  tech: 'The paper runs a steady-state Kalman filter on every criterion of every drone, each with its own fixed gain K_q. A new drone starts from its first reading. Each estimate is then clamped to that criterion\'s operating bounds [x⁻, x⁺]. The slider shows the textbook filter that settles into that fixed gain.',
+  simple: 'The readings we get from the drones aren’t perfectly stable. They fluctuate as the drones move and their workload changes. A Kalman filter maintains an estimate of each reading. With a fixed gain, it updates that estimate by moving a fraction of the way toward each new measurement.',
+  analogy: 'Think of stepping on a bathroom scale that gives you a slightly different number each time. You probably wouldn’t take one unusual reading at face value.',
+  why: 'We don’t want a momentary fluctuation to make an otherwise suitable Fog Head look like a bad choice. Filtering helps us avoid reacting too strongly to individual readings.',
+  tech: 'The paper applies a steady-state Kalman filter separately to every criterion of every drone, with a fixed gain K_q for each criterion. For a newly available drone, the first measurement becomes the initial estimate. Subsequent estimates are clamped to the criterion’s operating bounds [x⁻, x⁺]. The interactive example shows the textbook filter approaching that steady-state gain.',
   eq: 'x̂(t) = x̂(t − Δt) + K_q · [x(t) − x̂(t − Δt)]      x̃ = min(max(x̂, x⁻), x⁺)',
   see: ['The brown dots coming in from the right are noisy readings.', 'The thin line shows the true value, which the filter can\'t see directly.', 'Follow the orange-red tube for the filter\'s guess. The gold rod at the right shows its latest correction.'],
   links: [['A look inside the Kalman filter, in pictures', 'https://www.bzarg.com/p/how-a-kalman-filter-works-in-pictures/', 'Start here'], ['Kalman’s original paper on linear filtering (1960)', 'https://doi.org/10.1115/1.3662552', 'Research paper']],
@@ -344,10 +344,10 @@ CH.push({
 
 CH.push({
   id: 'merec', group: 'Stage 1 · Electing the Fog Head', short: 'Weighting with MEREC', title: 'How MEREC works out what matters most',
-  simple: 'Which of the six factors matters most right now? MEREC leaves each one out in turn and checks what happens to the drones\' overall scores. The more the scores move, the more weight that factor gets.',
-  analogy: 'Imagine making a recipe several times, leaving out a different ingredient each time. Which one do you miss most?',
-  why: 'The data tells you how much to weigh each factor, and those weights can change as conditions do.',
-  tech: 'MEREC is the Method based on the Removal Effects of Criteria. First measure how far each drone sits from the ideal on each criterion, n = |x̃ − x*| / (x⁺ − x⁻). Score every drone across all six, then again with criterion q left out. The bigger the total change, the bigger q\'s weight. Criteria that barely vary between drones are neutralised first.',
+  simple: 'We know which six criteria to look at. But should we care equally about all of them? MEREC helps answer that by leaving out one criterion at a time and measuring how much the overall scores change. A criterion gets more weight when removing it makes a bigger difference.',
+  analogy: 'Imagine comparing laptops without looking at their battery life. If that barely changes your evaluation, battery life probably wasn’t doing much to distinguish them in the first place.',
+  why: 'Instead of assigning the six criteria fixed weights by hand, we let the data help determine their relative importance. Those weights can change as the swarm’s conditions change.',
+  tech: 'MEREC stands for Method based on the Removal Effects of Criteria. We first normalise each criterion using its distance from the ideal, n = |x̃ − x*| / (x⁺ − x⁻). We calculate a score for each drone using all six criteria, then calculate it again without criterion q. The total change across the drones determines q’s relative weight. Criteria with very little variation between drones are neutralised first.',
   eq: 'S_j = ln(1 + ⅙ Σ |ln n_j,q|)     e_q = Σ_j |S_j^(−q) − S_j|     w_q = e_q / Σ e',
   see: ['The grid has 5 drones and 6 criteria. Height shows the value.', 'Watch a criterion column lift out. On the right, dark bars show the original scores and orange-red outlines show the scores without that criterion.', 'A wider gap makes that criterion\'s weight bar grow taller at the front.'],
   links: [['How MEREC works (Symmetry, 2021)', 'https://doi.org/10.3390/sym13040525', 'Research paper'], ['How to weigh several criteria (Wikipedia)', 'https://en.wikipedia.org/wiki/Multiple-criteria_decision_analysis', 'Start here']],
@@ -397,10 +397,10 @@ CH.push({
 
 CH.push({
   id: 'kl', group: 'Stage 1 · Electing the Fog Head', short: 'When to re-rank', title: 'When does the KL gate open?',
-  simple: 'Ranking every drone takes work. So each 100 ms period, the KL gate checks whether the weights have moved enough to matter. If they\'ve barely changed, the gate stays shut and the current Fog Head stays put.',
-  analogy: 'One car changing lanes rarely changes your road trip. A real traffic jam is a reason to rethink it.',
-  why: 'Skipping needless re-ranks is a big part of why the selector stays cheap: 0.061 to 0.087 ms per 100 ms period as the swarm grows from 10 to 80 drones.',
-  tech: 'The MEREC weights are non-negative and add to 1, so they form a distribution. Compare this period\'s weights with the last using Kullback–Leibler divergence. A re-rank runs only when D_KL > 0.05, at start-up, or when the Fog Head drops out or falls below its minimum charge.',
+  simple: 'We check the criteria every 100 ms, but that doesn’t mean we need to rank the entire swarm every time. The KL gate asks whether the weights have changed enough to justify doing it again. If not, we can keep the current ranking and Fog Head.',
+  analogy: 'You wouldn’t recalculate your route every time traffic slows for a second. You would if the conditions had changed substantially.',
+  why: 'Avoiding unnecessary rankings helps keep the selection process lightweight. As the swarm grows from 10 to 80 drones, the selector takes just 0.061 to 0.087 ms per 100 ms control period.',
+  tech: 'Since the MEREC weights are non-negative and sum to 1, we can treat them as a probability distribution. Kullback–Leibler (KL) divergence measures the change between this period’s weights and the previous ones. The ranking runs when D_KL > 0.05, at start-up, or if the Fog Head becomes unavailable or falls below its minimum charge.',
   eq: 'D_KL(w_k \u2016 w_k\u22121) = \u03a3_n w_n,k \u00b7 ln(w_n,k / w_n,k\u22121)  >  0.05  \u2192  open',
   see: ['The back row shows the previous weights. The front row shows the new ones.', 'The left meter shows the KL difference. The gold ring marks 0.05.', 'Cross that ring and the doors open. The SPOTIS box lights up to rank the drones again.'],
   links: [['How to think about KL divergence (Count Bayesie)', 'https://www.countbayesie.com/blog/2017/5/9/kullback-leibler-divergence-explained', 'Start here'], ['What KL divergence measures (Wikipedia)', 'https://en.wikipedia.org/wiki/Kullback%E2%80%93Leibler_divergence', 'Reference guide']],
@@ -451,10 +451,10 @@ CH.push({
 
 CH.push({
   id: 'spotis', group: 'Stage 1 · Electing the Fog Head', short: 'Ranking with SPOTIS', title: 'How SPOTIS scores each drone',
-  simple: 'Imagine the perfect Fog Head. Its battery is full, it never fails and it has no work waiting. SPOTIS scores each drone by how far it is from that ideal. The closest one wins.',
-  analogy: 'Think of grading essays against an answer key. You can add another essay to the pile and still use the very same key.',
-  why: 'The scorecard is set in advance, so adding or removing a drone leaves the others in the same relative order. SPOTIS avoids what\'s known as rank reversal.',
-  tech: 'SPOTIS stands for Stable Preference Ordering Towards Ideal Solution. Set each criterion\'s [min, max] bounds up front. The ideal is max for a benefit and min for a cost. The score is the weighted, normalised Manhattan (L1) distance to that ideal. Lowest wins.',
+  simple: 'What would an ideal Fog Head look like? It would have a full battery, excellent reliability, plenty of memory, low delay and no work waiting. SPOTIS gives each drone a score based on how far it is from that ideal. The smaller the score, the better.',
+  analogy: 'It’s like marking answers against the same answer key. Adding another student’s paper doesn’t change the key you’re using to mark the others.',
+  why: 'With fixed criterion bounds and weights, adding or removing a drone doesn’t change the relative ranking of the others. That’s how SPOTIS avoids rank reversal.',
+  tech: 'SPOTIS stands for Stable Preference Ordering Towards Ideal Solution. We specify fixed [min, max] bounds for each criterion. The ideal value is the maximum for a benefit criterion and the minimum for a cost criterion. Each score is a weighted, normalised Manhattan (L1) distance from that ideal. The drone with the lowest score is ranked first.',
   eq: 'S_x = \u03a3_n w_n \u00b7 |x\u0302_n \u2212 s*_n| / (max_n \u2212 min_n)       head = argmin_x S_x',
   see: ['The box shows the fixed scorecard with one direction per criterion. It shows 3 of the 6 so it fits in 3D.', 'The gold star is the ideal. Each drone follows the three axes toward it. The coloured stretches show how far it travels.', 'Move the weights and the stretches get thicker or thinner. Add or remove a drone and the other scores stay put.'],
   links: [['How the authors rank with SPOTIS (FUSION 2020)', 'https://doi.org/10.1109/FUSION45008.2020.9190347', 'Research paper'], ['How rankings can reverse (Wikipedia)', 'https://en.wikipedia.org/wiki/Rank_reversals_in_decision-making', 'Start here']],
@@ -502,10 +502,10 @@ CH.push({
 
 CH.push({
   id: 'handover', group: 'Stage 1 · Electing the Fog Head', short: 'When to hand over', title: 'When is a handover worth it?',
-  simple: 'Handing over the Fog Head role means setting up a new controller and syncing every other drone. So the newcomer has to save more than that switch costs. A slightly better score isn\'t enough.',
-  analogy: 'Think of a thermostat that waits until the room really cools down. That keeps the heater from clicking on and off all day.',
-  why: 'Skip the handovers that gain you little and you save on control traffic while keeping service steady.',
-  tech: 'A new Fog Head must first serve a minimum tenure. After that, a switch happens only if the gain G, the controller delay saved over a look-ahead horizon, beats the cost C of setup plus syncing state to the other N − 1 drones. If the Fog Head fails or runs low, it\'s replaced at once by the next drone in the ranking. The demo shows the idea with a simple score margin.',
+  simple: 'Even if another drone gets a better score, we might be better off keeping the current Fog Head. A handover requires setting up the new controller and synchronising it with the rest of the swarm. The time saved by switching needs to be greater than the time the switch itself costs.',
+  analogy: 'Imagine changing checkout lines to save two seconds when walking to the other line would take five. You’re better off staying where you are.',
+  why: 'A swarm that keeps changing its coordinator creates unnecessary control traffic and disrupts service. Avoiding low-value handovers makes the system more stable.',
+  tech: 'A newly elected Fog Head must serve for a minimum tenure. After that, we switch only if the gain G (the controller delay saved over a look-ahead horizon) exceeds the cost C of setup and state synchronisation with the other N − 1 drones. If the head becomes unavailable or falls below its charge threshold, the next drone in the ranking takes over immediately. In this demo, a simple score margin illustrates the handover principle.',
   eq: 'switch  ⇔  G > C,    C = T_setup + (N − 1) · L_sync / R      (or Fog Head unavailable / low charge)',
   see: ['Follow each drone\'s score over time. Lower is better.', 'The shaded band sits just under the Fog Head\'s line. A challenger has to go below the band to take over.', 'Each gold post marks a handover. See how many you get with the band and how many you get without it.'],
   links: [],
@@ -553,10 +553,10 @@ CH.push({
 // ======================= STAGE 2 =======================
 CH.push({
   id: 'features', group: 'Stage 2 · Routing every task', short: 'The 16 task features', title: 'What matters about a drone for this job?',
-  simple: 'Whenever a task comes in, each drone gets a fresh set of 16 numbers. They cover how charged and busy it is, how long the task would take there, how much slack it leaves and how far away the drone is.',
-  analogy: 'Think of looking for a ride. The same car can be a great pick on one street and too far away on another.',
-  why: 'You might trust a drone with a tiny job right next to it and still pass it over for a big job farther away.',
-  tech: 'Each task–drone pair gets 16 features: battery, queued workload, this task\'s workload, queue occupancy, queueing delay, projected utilisation, hardware tier, memory efficiency, task reliability, distance, uplink delay, execution delay, predicted completion, deadline slack, normalised slack and predicted energy. Each one is standardised with a running mean and spread.',
+  simple: 'A drone that’s a great fit for one task may be a poor fit for the next. Whenever a new task arrives, we build a fresh description of each drone using 16 features. They tell us about its battery and workload, where it is, how long the task would take and how much time would remain before the deadline.',
+  analogy: 'The closest taxi for one passenger could be too far away to pick up another. It depends on who needs the ride.',
+  why: 'We’re not looking for the best drone in general. We’re looking for a good drone for the particular task we need to process right now.',
+  tech: 'Each task–drone pair has 16 features: battery, queued workload, task workload, queue occupancy, queueing delay, projected utilisation, hardware tier, memory efficiency, task reliability, distance, uplink delay, execution delay, predicted completion, deadline slack, normalised slack and predicted energy. We standardise each feature using a running mean and standard deviation.',
   eq: 'x_k,j ∈ ℝ¹⁶ = [energy & load | timing | deadline & risk | node & link]      x̃ = (x − μ) / (σ + ε)',
   see: ['The brown cube is the job moving around.', 'Each drone gets a column of 16 cells in four groups. Bright orange-red means a high value.', 'Notice how the distance and delay cells follow the job while the battery cells stay put.'],
   links: [['How FODAS schedules jobs (FMEC 2024)', 'https://doi.org/10.1109/FMEC62297.2024.10710250', 'Research paper']],
@@ -592,10 +592,10 @@ CH.push({
 
 CH.push({
   id: 'admission', group: 'Stage 2 · Routing every task', short: 'Who makes the cut?', title: 'How the admission mask narrows the field',
-  simple: 'Before choosing, cross off drones that are too low on battery or can\'t finish at least 25 ms before the deadline. Then keep only the three best.',
-  analogy: 'Think of a bouncer checking who meets the rules at the door. You only have to choose among the people who get in.',
-  why: 'The learner can skip impossible choices. That makes training faster and keeps the system safer when it runs.',
-  tech: 'A drone can be the primary only if its charge is at least 30% and its predicted completion lands 25 ms before the deadline. Survivors are scored by G (more slack and reliability good; utilisation, queueing and energy bad), and the top three form the candidate set. The backup can be any other drone with at least 15% charge.',
+  simple: 'There’s no point asking the policy to choose a primary drone that’s almost out of battery or is already predicted to miss the deadline. We remove those drones first, leaving a safety margin of 25 ms, and pass the three best eligible candidates to the policy.',
+  analogy: 'If you need a ride in five minutes, there’s no point comparing drivers who can’t get to you in time.',
+  why: 'The policy doesn’t have to spend time learning to avoid choices we already know are unsuitable. Screening candidates simplifies training and provides explicit constraints during deployment.',
+  tech: 'A drone is eligible as the primary only if its state of charge is at least 30% and its predicted completion time is no later than the deadline minus 25 ms. We score the eligible drones using G, favouring slack and reliability and penalising utilisation, queueing and energy. The three highest-ranked candidates form the primary candidate set. The backup may be any other drone with at least 15% charge.',
   eq: 'eligible_j = [SOC_j ≥ 0.30] ∧ [D_k,j ≤ d_k − 25 ms]     C_k = top-3 by G_k,j     backup: SOC_j ≥ 0.15',
   see: ['Eight drones line up with their battery levels and predicted delays.', 'Move the deadline and watch the drones that need too much time get ruled out.', 'Drones that miss the cut sink and turn grey. The rest get a green ring and a line to the job.'],
   links: [['How admission control works (Wikipedia)', 'https://en.wikipedia.org/wiki/Admission_control', 'Start here']],
@@ -631,10 +631,10 @@ CH.push({
 
 CH.push({
   id: 'attention', group: 'Stage 2 · Routing every task', short: 'Putting drones in context', title: 'How self-attention lets drones size up the field',
-  simple: 'To score a drone, it helps to know what else is available. With self-attention, each drone\'s description picks up the most relevant information from all the others.',
-  analogy: 'Five people in the checkout line sounds like a lot until you see ten people in every other line.',
-  why: 'A good pick depends on what the rest of the swarm looks like. Attention can handle however many drones there are, in whatever order they come in.',
-  tech: 'Each 16-feature row is projected to 128 dimensions and passed through 3 Transformer encoder layers with 8 heads and a feed-forward size of 256. There\'s no positional encoding, so candidate order doesn\'t matter. The outputs are averaged into one context vector for the actor and critic.',
+  simple: 'A drone with a five-millisecond queue might be a good choice, but that depends on the queues of the other drones. Self-attention lets the network build a representation of each drone using information about the rest of the candidates.',
+  analogy: 'Five people ahead of you at a checkout might sound like a lot, until you notice that every other queue has ten.',
+  why: 'The suitability of a candidate is relative to the alternatives. Attention lets the network compare them without relying on the order they appear in, and it can process sets of different sizes.',
+  tech: 'We project each 16-feature row to 128 dimensions, then pass the sequence through 3 Transformer encoder layers, each with 8 attention heads and a feed-forward dimension of 256. We omit positional encodings so the order of the candidates doesn’t matter. Mean pooling produces a shared context vector for the actor and critic.',
   eq: 'Attention(Q, K, V) = softmax(QK\u1d40 / \u221ad) \u00b7 V',
   see: ['Six drones form a ring, with a vector of 4 bars under each.', 'The gold ring marks the drone we\'re looking at. Thicker lines get more attention, and all the percentages add up to 100%.', 'The bars above that drone mix the others’ values, weighted by how much attention each gets.'],
   links: [['See inside a Transformer (Jay Alammar)', 'https://jalammar.github.io/illustrated-transformer/', 'Start here'], ['The original Transformer paper (2017)', 'https://arxiv.org/abs/1706.03762', 'Research paper'], ['Learning to route with attention (2019)', 'https://arxiv.org/abs/1803.08475', 'Research paper']],
@@ -680,10 +680,10 @@ CH.push({
 
 CH.push({
   id: 'actorcritic', group: 'Stage 2 · Routing every task', short: 'Picking & judging', title: 'The actor picks and the critic weighs in',
-  simple: 'Two small neural networks split the work. The actor gives each drone a probability and picks a main drone, then a backup. The critic estimates how good the situation looks right now.',
-  analogy: 'Think of chess. One person makes the moves while the coach says how good or bad the position looks.',
-  why: 'The critic gives the actor something to compare against. Seeing how a choice turned out compared with that estimate is how the actor learns.',
-  tech: 'The actor picks in order. First π_p chooses a primary among the top three candidates. Then π_b chooses a backup from the other drones with at least 15% charge, knowing which primary was picked. The critic gives V(s) from the shared context as the baseline. Actions are sampled in training and picked greedily in evaluation.',
+  simple: 'The actor and critic have two different jobs. The actor decides which drone to assign as the primary, then which one to keep as its backup. The critic estimates the return we can expect from the current situation.',
+  analogy: 'Think of chess. The player decides which move to make. A coach can help them understand how promising the current position is.',
+  why: 'During training, the critic provides a baseline. Comparing what actually happens with what the critic expected helps the actor learn which decisions to make more or less often.',
+  tech: 'The actor makes the decisions sequentially. First, π_p selects a primary from the top three candidates. Then π_b selects a different drone with at least 15% charge, conditioned on the chosen primary. The critic estimates V(s) from the shared context. During training, we sample actions from the policy; during evaluation, we select them greedily.',
   eq: '\u03c0(p, b | s) = \u03c0(p | s) \u00b7 \u03c0(b | s, p)        V(s) \u2248 E[return | s]',
   see: ['The drones on the left feed the network in the middle. Dots are neurons and pulses are signals.', 'Up top, the actor\'s bars show one probability per drone. It picks a primary (P), rules it out, then picks a backup (B).', 'The critic\'s gauge at the bottom shows how good the situation looks.'],
   links: [['How actors, critics and policy updates work (Spinning Up)', 'https://spinningup.openai.com/en/latest/spinningup/rl_intro2.html', 'Start here'], ['A guide to policy gradient methods (Lilian Weng)', 'https://lilianweng.github.io/posts/2018-04-08-policy-gradient/', 'Reference guide']],
@@ -724,10 +724,10 @@ CH.push({
 
 CH.push({
   id: 'reward', group: 'Stage 2 · Routing every task', short: 'Scoring the job', title: 'How a job earns or loses points',
-  simple: 'Once the job is over, tally up the points. Finishing on time earns a bonus and running late costs points. There\'s a little extra for time to spare, and small deductions for waiting, wasted work and slow uploads.',
-  analogy: 'Think of rating a delivery. Early or on time earns stars. Late or stuck waiting costs them.',
-  why: 'The learner is only trying to earn more reward. The points have to capture exactly what makes a choice good.',
-  tech: 'The task outcome sets the base reward. On top of that, deadline slack adds points, while queueing delay, wasted computation and uplink delay subtract them. The paper leaves the weights as α_s, α_q, α_w, α_u; the sliders use example values.',
+  simple: 'How does the policy know if it made a good decision? We give it a reward based on what happened. Finishing on time earns a bonus; missing the deadline costs points. Finishing with time to spare adds to the reward, while queueing, wasted computation and slow uploads reduce it.',
+  analogy: 'A delivery arriving on time is good. Getting it there earlier, without making someone wait around unnecessarily, is even better.',
+  why: 'The reward is what the policy learns to maximise. So it has to reflect what we actually want from the system, rather than just rewarding a task for getting done eventually.',
+  tech: 'The outcome determines the base reward. Deadline slack contributes positively, and queueing delay, wasted computation and uplink delay contribute negatively. Their weights are represented in the paper by α_s, α_q, α_w and α_u. The sliders in this example use illustrative values.',
   eq: 'r_k = rᵒ_k + α_s·S_k − α_q·Q_k − α_w·W_k − α_u·U_k',
   see: ['Each coloured block is one part of the reward. Above the sheet, it adds points. Below, it takes them away.', 'The gold bar adds it all up.', 'Switch between on time and late, or move the sliders, to see what happens to the total.'],
   links: [['Getting started with reinforcement learning (Spinning Up)', 'https://spinningup.openai.com/en/latest/spinningup/rl_intro.html', 'Start here']],
@@ -765,10 +765,10 @@ CH.push({
 
 CH.push({
   id: 'gae', group: 'Stage 2 · Routing every task', short: 'Estimating advantage (GAE)', title: 'Advantage measures how things turned out',
-  simple: 'After a choice, see how things went compared with what the critic predicted. Look a few steps ahead and give the nearer steps more weight than the ones farther out.',
-  analogy: 'Say you thought you\'d get a B and got an A. What tells you something worked is how far you beat your own expectation.',
-  why: 'Raw scores can jump around. Learning from how much they beat or fell short of expectations is much steadier.',
-  tech: 'Generalised Advantage Estimation starts with the one-step surprise (TD error), δ = r + γV(s′) − V(s). It adds up future TD errors with weights that decay by γλ, where γ is the discount and λ the GAE parameter.',
+  simple: 'A reward tells us what happened. Advantage tells us whether it was better or worse than we expected. Generalised Advantage Estimation (GAE) looks at the current step and subsequent steps to make that estimate, giving more weight to the nearer ones.',
+  analogy: 'If you expected a B on an exam and got an A, you did better than expected. The difference between your expectation and the result is useful feedback.',
+  why: 'Comparing outcomes with a baseline can make policy learning more stable than learning from raw rewards alone. GAE also lets us control how much information from later steps contributes to that estimate.',
+  tech: 'GAE starts with the one-step temporal-difference (TD) error, δ = r + γV(s′) − V(s). It then sums future TD errors, using weights that decay by a factor of γλ per step. Here, γ is the discount factor and λ is the GAE parameter.',
   eq: '\u03b4_t = r_t + \u03b3\u00b7V(s_t+1) \u2212 V(s_t)        A_t = \u03a3_k (\u03b3\u03bb)^k \u00b7 \u03b4_t+k',
   see: ['Follow ten steps of an episode from left to right.', 'At the back, rewards point up in green or down in red. Gold beads show the critic\'s prediction V.', 'The middle row shows the surprises δ. The highlighted step adds up those surprises with less weight farther ahead to get its advantage in the front row.'],
   links: [['How GAE estimates advantage (Schulman et al., 2015)', 'https://arxiv.org/abs/1506.02438', 'Research paper'], ['How PPO uses GAE (Spinning Up)', 'https://spinningup.openai.com/en/latest/algorithms/ppo.html', 'Start here']],
@@ -808,10 +808,10 @@ CH.push({
 
 CH.push({
   id: 'ppo', group: 'Stage 2 · Routing every task', short: 'Learning with PPO', title: 'How PPO keeps training steps small',
-  simple: 'When a choice works out well, the learner makes it a little more likely. PPO stops pushing this round once a choice is about 20% more likely in the good case or 20% less likely in the bad case.',
-  analogy: 'One lucky win is a reason to tweak your game plan a bit. Play again and see what to adjust next.',
-  why: 'A big jump can undo a policy that was working. Capping the steps helps keep training steady.',
-  tech: 'Proximal Policy Optimisation maximises a clipped objective on the joint primary–backup probability. With ε = 0.20, the update stops paying off once the ratio leaves [0.8, 1.2]. Value and entropy weights are 0.50 and 0.01, with Adam at 3 × 10⁻⁴ and gradient-norm clipping at 0.5.',
+  simple: 'When a decision turns out better than expected, we want the policy to make it more often. When it turns out worse, we want the opposite. PPO encourages those changes without rewarding excessive ones: in this example, the clipping threshold is 20% in either direction, depending on the sign of the advantage.',
+  analogy: 'One good game is a reason to adjust your strategy. It probably isn’t a reason to throw away everything you’ve learned so far.',
+  why: 'Large policy updates can undo useful behaviour the network has already learned. PPO’s clipped objective discourages overly aggressive updates and helps make training more stable.',
+  tech: 'Proximal Policy Optimisation maximises a clipped surrogate objective using the joint primary–backup action probability. With ε = 0.20, the clipping interval for the new-to-old probability ratio is [0.8, 1.2]. The objective stops rewarding changes beyond the upper bound for positive advantages and below the lower bound for negative advantages. The value-loss and entropy weights are 0.50 and 0.01. We use Adam with a learning rate of 3 × 10⁻⁴ and clip the gradient norm at 0.5.',
   eq: 'L = min( r\u00b7A ,  clip(r, 1\u2212\u03b5, 1+\u03b5)\u00b7A )',
   see: ['The surface shows the PPO objective. Across is the change in likelihood (r), depth is how well the action went (A), and height is the objective.', 'Blue slopes still push the update. The flat brown areas show where clipping stops the push.', 'Each ball is an update. A good action rolls right and a bad one rolls left. Both stop at their clip line.'],
   links: [['A walkthrough of PPO (Spinning Up)', 'https://spinningup.openai.com/en/latest/algorithms/ppo.html', 'Start here'], ['The original PPO paper (2017)', 'https://arxiv.org/abs/1707.06347', 'Research paper']],
@@ -852,10 +852,10 @@ CH.push({
 
 CH.push({
   id: 'backup', group: 'Stage 2 · Routing every task', short: 'Backup on standby', title: 'What a cold backup does while it waits',
-  simple: 'Every task gets a backup drone, chosen alongside the primary. If the primary\'s computer or link fails, the task has somewhere else to go.',
-  analogy: 'Think of the player on the bench who only comes on if someone gets injured.',
-  why: 'A single failure no longer means a lost task. Picking the backup up front means there\'s no scramble to find one later.',
-  tech: 'The backup must be a different drone from the primary with at least 15% charge. The primary runs the task as normal. If its computation or communication fails, the backup provides the alternative execution path.',
+  simple: 'We choose the backup at the same time as the primary, not after something has gone wrong. If the primary’s computer fails or its radio link drops, the task can be sent to the backup instead.',
+  analogy: 'Think of a substitute who is ready to play if someone on the field gets injured.',
+  why: 'A single failure doesn’t have to mean losing the task. Having a backup already assigned avoids spending precious time choosing a replacement after the failure.',
+  tech: 'The backup must be distinct from the primary and have at least 15% charge. The primary executes the task under normal conditions. If its computation or communication fails, the cold backup provides an alternative execution path and starts the task from scratch.',
   eq: 'success \u21d0 primary completes  \u2228  (primary fails \u2227 backup completes)',
   see: ['The dark drone runs the job. The bar below it shows how far along it is.', 'The backup on the right is dim with its rotors idle.', 'Try "Simulate main drone failure". The main drone drops, the device sends the job again and the backup wakes up to start from scratch.'],
   links: [['How engineers build in redundancy (Wikipedia)', 'https://en.wikipedia.org/wiki/Redundancy_(engineering)', 'Start here']],

@@ -48,16 +48,16 @@
   const markActive = s => { const c = s.chapter == null ? s.cur : s.chapter, k = c === 1 ? 1 : c === 2 ? 2 : s.view === 'concept' && c !== 0 ? 3 : 0; links.forEach((a, i) => a.classList.toggle('active', where === 'app' && i === k)); };
 
   // ---- status terminal: says what the swarm is doing in the part of the page you're looking at
-  const BEAT_STATUS = {problem: 'sensors pinging', 'stage-1': 'ranking 80', 'stage-2': 'assigning tasks', failure: 'backup taking over', results: 'tallying results'};
+  const BEAT_STATUS = {problem: 'sensors checking in', 'stage-1': 'ranking 80 drones', 'stage-2': 'assigning tasks', failure: 'backup taking over', results: 'checking results'};
   let lastInput = performance.now();
   ['pointermove', 'keydown', 'scroll', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => lastInput = performance.now(), {passive: true}));
   const want = () => {
     const s = APP.state ? APP.state() : {view: 'story', cur: 0, ended: false};
     markActive(s);
-    if (openEl === $('#crt')) return ['reading raw', 0];
+    if (openEl === $('#crt')) return ['raw view', 0];
     if (performance.now() - lastInput > 25000) return ['idle', 0];
-    if (where === 'hero') return [['fire spotted', 1], ['sensors pinging', 1], ['head steady', 0]][Math.floor(performance.now() / 5200) % 3];
-    if (where === 'game') return ['you are the head', 1];
+    if (where === 'hero') return [['fire detected', 1], ['sensors checking in', 1], ['head steady', 0]][Math.floor(performance.now() / 5200) % 3];
+    if (where === 'game') return ['you’re the head', 1];
     if (s.ended) return ['fire’s out', 0];
     const b = BEATS[s.chapter == null ? s.cur : s.chapter];
     if (s.view === 'concept') return [(b ? b.id : 'concepts') + ' / ' + CH[s.cur].id, 0]; return [b && BEAT_STATUS[b.id] || 'online', 1];
@@ -87,12 +87,12 @@
     const chip = (text, attrs) => { const b = el('button', 'chip', '[' + text + ']'); Object.assign(b.dataset, attrs); return b; };
     const nav = line('nav'); [['/story', {beat: 0}], ...BEATS.slice(1).map((b, k) => ['/' + b.id, {beat: k + 1}]), ['/concepts', {concepts: ''}]].forEach(([t, a]) => nav.append(chip(t, a)));
     line('title', 'fogswarm :: machine-readable index');
-    line('dim', '# plain-text mirror of this explainer for agents, crawlers, and humans who prefer it raw.');
+    line('dim', '# plain-text version of the explainer for agents, crawlers and anyone who prefers reading it this way.');
     rule('about');
     kv('name', 'fog swarm');
     kv('paper', 'a unified uav selection and task distribution framework');
     BEATS.filter(b => b.steps).forEach(b => kv(b.short.split(' · ')[0], (b.method ? b.method + ' :: ' : '') + b.steps.map(s => s.name.toLowerCase() + ' (' + s.chip + ')').join(' → ')));
-    kv('note', 'scene and timing are illustrative. every number comes from the paper.');
+    kv('note', 'scenes, timing and interactive examples are illustrative. research parameters and reported results come from the paper.');
     rule('story');
     BEATS.forEach((b, k) => {
       const h = line('head'); h.append(chip('step ' + (k + 1) + ' · ' + b.short, {beat: k}));

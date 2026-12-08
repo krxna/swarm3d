@@ -78,8 +78,8 @@ body:not(.s-tent):not(.s-zoom) .tip{opacity:0}
 <canvas id="c"></canvas>
 <div class="copy">
   <small>A unified UAV selection &amp; task distribution framework</small>
-  <h1>Drones can be the computer when the ground network can’t.</h1>
-  <p>Sensors need answers within 150 to 550 ms. One drone, the Fog Head, coordinates: Stage 1 elects it, Stage 2 gives every job a main drone and a backup. Take its seat.</p>
+  <h1>What if the drones overhead could take over when the ground network goes down?</h1>
+  <p>The sensors on the ground need answers within 150 to 550 ms. One drone coordinates the others. We call it the Fog Head. Stage 1 chooses the head, and Stage 2 assigns a primary and a backup to each task. For now, you get to make those decisions.</p>
 </div>
 <div class="tip">CLICK THE CONSOLE TO PLAY</div>
 <button id="skip">SCROLL TO SEE HOW IT WORKS ↓</button>
@@ -91,14 +91,14 @@ body:not(.s-tent):not(.s-zoom) .tip{opacity:0}
     <div id="clock"><i></i><div class="dl"><span></span></div><em></em></div></div>
   <div class="card" id="introCard">
     <h2>TAKE THE FOG HEAD’S SEAT</h2>
-    <p>The fire has cut the ground network. Sensors in the forest still send data that needs an answer fast, so the <b>drones overhead do the computing</b>. That is fog computing: a computer close by instead of a far-off cloud.</p>
-    <p>The Fog Head is the drone in charge. For each job, pick a <b>MAIN</b> drone to compute it and a <b style="color:var(--blue)">BACKUP</b> in case the main fails.</p>
-    <p>5 jobs. No rush: the clock waits while you choose.</p>
+    <p>A forest fire has knocked out the ground network. The sensors are still sending data, and they need answers fast. Instead of sending everything to a distant cloud server, we can use the computers on the <b>drones overhead</b>. That’s the idea behind fog computing: bring the computing closer to the devices that need it.</p>
+    <p>You’re the Fog Head, the drone coordinating the swarm. For each job, choose a <b>MAIN</b> drone to do the computing and a <b style="color:var(--blue)">BACKUP</b> in case something happens to the first one.</p>
+    <p>You have 5 jobs to get through. Take your time. The clock stays paused until you’ve made your picks.</p>
     <button id="go">START ▶</button>
   </div>
   <div class="card" id="endCard"><h2 id="endH"></h2><p id="endP"></p>
-    <p>A backup means the answer still arrives, but switching costs time, so the backup must be fast too.</p>
-    <p>In the real swarm nobody clicks: the Fog Head makes this pick itself for every job, in milliseconds.</p>
+    <p>Having a backup gives the job another chance. But switching drones takes time, so choosing just any backup isn’t enough. It needs to be fast enough to meet the deadline.</p>
+    <p>In the actual swarm, the Fog Head makes these decisions automatically for every task, in milliseconds.</p>
     <button id="again">PLAY AGAIN ▶</button> <button id="story">START THE STORY ▶</button></div>
   <div id="labels"></div>
 </div>
@@ -444,7 +444,7 @@ $('next').onclick = () => { if (game.phase === 'run') return G.skip(game); G.nex
 function showEnd() {
   const on = game.results.filter(r => r.onTime).length, same = game.results.filter(r => r.matched).length;
   $('endH').textContent = `${on} OF ${G.JOBS} ANSWERED ON TIME`;
-  $('endP').innerHTML = `Your picks matched the Fog Head’s rule <b>${same} of ${G.JOBS}</b> times.`;
+  $('endP').innerHTML = `You made the same picks as the Fog Head’s rule <b>${same} out of ${G.JOBS}</b> times.`;
   hudClass('end');
 }
 const pickDrone = id => { if (state === 'field' && $('hud').className === '' && G.pick(game, id) && game.phase === 'run') orderAt = performance.now(); };
@@ -512,9 +512,9 @@ function hud(now) {
   if (rows !== rowsKey) { $('rows').innerHTML = rows; rowsKey = rows; }
   const b = $('bottom'); b.className = g.phase === 'pick' ? '' : g.phase === 'run' ? 'run' : 'run result';
   if (g.phase === 'pick') {
-    $('say').textContent = g.main == null ? 'Pick a MAIN drone: fast reply, enough battery' : 'Now pick a BACKUP, in case the main fails';
+    $('say').textContent = g.main == null ? 'Choose a MAIN drone with a fast reply and enough battery' : 'Now choose a BACKUP in case the first drone fails';
     $('sub').innerHTML = (g.job.note ? `<span style="color:var(--red)">${g.job.note}.</span> ` : '') +
-      'Reply = radio time (distance) + compute time (how busy the drone is). A job uses 25% battery; below that a drone dies mid-job. Click a drone in the sky or in the list, or press 1–6.';
+      'Reply time = radio time (how far the drone is) + compute time (how much work it has). Each job uses 25% battery. A drone with less than that will run out mid-job. Click a drone in the sky or in the list, or press 1–6.';
   } else {
     const p = g.plan, k = Math.min(1, g.t / Math.max(p.total, g.job.deadline)), dl = g.job.deadline / Math.max(p.total, g.job.deadline);
     $('clock').querySelector('i').style.width = k * 100 + '%';
@@ -522,7 +522,7 @@ function hud(now) {
     $('clock').querySelector('.dl').style.left = dl * 100 + '%';
     $('clock').querySelector('.dl span').textContent = `DEADLINE ${g.job.deadline} ms`;
     $('clock').querySelector('em').textContent = `${Math.round(g.t)} ms`;
-    if (g.phase === 'run') { $('say').textContent = '> ' + (ordering() ? `FOG HEAD SENDS THE ORDERS: D${g.main + 1} MAIN, D${g.backup + 1} BACKUP` : g.log); $('sub').textContent = ''; }
+    if (g.phase === 'run') { $('say').textContent = '> ' + (ordering() ? `FOG HEAD ASSIGNS THE JOB: D${g.main + 1} MAIN, D${g.backup + 1} BACKUP` : g.log); $('sub').textContent = ''; }
     else {
       const r = g.results.at(-1), [hd, what, fog] = G.explain(g);
       $('say').innerHTML = `<span style="color:${r.onTime ? 'var(--amb)' : 'var(--red)'}">${hd}</span>`;

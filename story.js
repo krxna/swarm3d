@@ -116,9 +116,9 @@ const nearest = (W, p, skip = []) => W.drones.filter(d => !d.failed && !d.grey &
 // ---------------- 1. the problem ----------------
 BEATS.push({
   id: 'problem', short: 'Why use drones?',
-  head: 'Drones can be the computer when the ground network can’t.',
-  body: 'Health sensors need answers within 150 to 550 ms. A faraway data centre is too slow (watch the long trip up and back), so drones overhead do the work right there.',
-  clever: 'That leaves two choices, made again and again. <b>Stage 1:</b> which drone coordinates (the Fog Head, the one with the flag). Pick carelessly and the flag keeps hopping, and every switch costs time. <b>Stage 2:</b> which drones run each task. Earlier methods solved one or the other; this framework does both.',
+  head: 'What if the drones overhead could take over when the ground network goes down?',
+  body: 'Imagine a health sensor that needs an answer within 150 to 550 ms. By the time its data travels to a distant data centre and back, it could already be too late. Watch what happens when we do the computing on a drone nearby instead.',
+  clever: 'Now we have two problems to solve. First, which drone should coordinate the swarm? That’s our Fog Head, the one carrying the flag. We don’t want it changing every time a reading fluctuates because each handover costs time. Second, which drones should actually do the work? Earlier methods addressed one of these problems at a time. This framework brings the two together.',
   path: ['fog'],
   deeper: {label: 'Why nearby is faster \u2192', ids: ['fog', 'channel', 'tiers', 'workload']},
   img: 'img/beat1.webp', dur: 18, key: 11,
@@ -156,17 +156,17 @@ const spotis = (x, w) => x.reduce((a, v, j) => a + w[j] * Math.abs(v - COLS[j][1
 const bar = (v, raw) => `<td><i class="mb" style="--v:${v.toFixed(2)}">${raw == null ? '' : `<u style="--r:${raw.toFixed(2)}"></u>`}</i></td>`;
 BEATS.push({
   id: 'stage-1', short: 'Stage 1 · Fog Head',
-  head: 'Stage 1: the swarm elects one drone to coordinate, the Fog Head.',
-  body: 'Every 100 ms each drone reports six readings. Six steps turn those noisy numbers into one steady choice. The panel on the right shows the numbers at every step.',
+  head: 'Stage 1: how do we choose which drone coordinates the swarm?',
+  body: 'Every 100 ms, each drone sends six readings. The challenge is making a good decision from numbers that are constantly changing. Here’s how we do it in six steps. You can follow the numbers in the panel on the right.',
   clever: '',
   method: 'Hybrid MCDM · every 100 ms',
   steps: [
-    {at: 0, name: 'Report', chip: '6 readings', id: 'criteria', note: 'Each drone sends battery, free memory, reliability, delay, workload and flight time left.'},
-    {at: 3, name: 'Filter', chip: 'Kalman', id: 'kalman', note: 'Smooth each jumpy reading so one spike can’t swing the vote.'},
-    {at: 6, name: 'Weight', chip: 'MEREC', id: 'merec', note: 'Work out which readings matter most right now.'},
-    {at: 9, name: 'Gate', chip: 'KL > 0.05', id: 'kl', note: 'Only re-rank if the weights really moved since last time.'},
-    {at: 12, name: 'Rank', chip: 'SPOTIS', id: 'spotis', note: 'Score each drone by its distance to a perfect one. Lowest wins.'},
-    {at: 15, name: 'Hand over', chip: 'Gain > cost', id: 'handover', note: 'Switch only if the gain beats the cost of setting up and syncing.'},
+    {at: 0, name: 'Report', chip: '6 readings', id: 'criteria', note: 'Each drone reports its remaining battery, free memory, reliability, controller delay, workload and remaining flight time.'},
+    {at: 3, name: 'Filter', chip: 'Kalman', id: 'kalman', note: 'Smooth the readings so a sudden spike doesn’t throw off the decision.'},
+    {at: 6, name: 'Weight', chip: 'MEREC', id: 'merec', note: 'Use the readings themselves to work out which criteria matter most right now.'},
+    {at: 9, name: 'Gate', chip: 'KL > 0.05', id: 'kl', note: 'Re-rank when the weights have changed enough to matter.'},
+    {at: 12, name: 'Rank', chip: 'SPOTIS', id: 'spotis', note: 'Compare each drone with an ideal drone. The one with the lowest score is closest to that ideal.'},
+    {at: 15, name: 'Hand over', chip: 'Gain > cost', id: 'handover', note: 'Change the Fog Head only when the benefit outweighs the time spent setting up and syncing the new one.'},
   ],
   path: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover'],
   deeper: {label: 'Walk through each step →', ids: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover', 'energy', 'reliability', 'workload']},
@@ -192,12 +192,12 @@ BEATS.push({
       }).join('');
       const wrow = ph >= 2 ? `<tr class="w"><th>weight</th>${w.map(v => `<td>${Math.round(v * 100)}%</td>`).join('')}<td></td></tr>` : '';
       const say = [
-        'Each drone reports six readings. Watch them jump around from one report to the next.',
-        'Kalman filter: the bar is the smoothed value, the tick is the latest raw reading. One spike barely moves the bar.',
-        `MEREC: drop one reading at a time and see how much the scores change. ${COLS[w.indexOf(Math.max(...w))][0]} matters most right now (${Math.round(Math.max(...w) * 100)}%).`,
-        `KL gate: the weights moved by ${kl.toFixed(3)} since the last ranking. That’s ${kl > 0.05 ? 'over 0.05, so the gate opens and the drones get re-ranked.' : 'under 0.05, so the ranking is kept.'}`,
-        `SPOTIS: each score is the weighted distance from a perfect drone. Lowest wins: <b>${CAND[best][1]}</b> (${sc[best].toFixed(3)}).`,
-        best === cur ? `${CAND[cur][1]} is already the Fog Head, so nothing changes.` : `${CAND[best][1]} now beats head ${CAND[cur][1]} (${sc[best].toFixed(3)} vs ${sc[cur].toFixed(3)}). Gain: ${CAND[best][1]} would answer the swarm about 1.8 ms faster. Cost: about 3.2 ms to set up and sync state to the 11 other drones. 1.8 < 3.2, so <b>${CAND[cur][1]} stays Fog Head</b>.`,
+        'Each drone reports six readings. Notice how much they can change between reports.',
+        'Kalman filter: the bar is our smoothed estimate, and the tick is the latest reading. Notice how little a single spike changes the estimate.',
+        `MEREC: leave out one criterion at a time and see how much the overall scores change. Right now, ${COLS[w.indexOf(Math.max(...w))][0]} carries the most weight (${Math.round(Math.max(...w) * 100)}%).`,
+        `KL gate: the weights have changed by ${kl.toFixed(3)} since the last ranking. That’s ${kl > 0.05 ? 'above 0.05, so we open the gate and rank the drones again.' : 'below 0.05, so we keep the existing ranking.'}`,
+        `SPOTIS: each score tells us how far the drone is from the ideal, taking the weights into account. The lowest score belongs to <b>${CAND[best][1]}</b> (${sc[best].toFixed(3)}).`,
+        best === cur ? `${CAND[cur][1]} is already our Fog Head. There’s no need to switch.` : `${CAND[best][1]} now has a better score than the current head, ${CAND[cur][1]} (${sc[best].toFixed(3)} vs ${sc[cur].toFixed(3)}). Gain: ${CAND[best][1]} would answer the swarm about 1.8 ms faster. Cost: setting up the new head and syncing with the 11 other drones takes about 3.2 ms. Since 1.8 < 3.2, we’re better off keeping <b>${CAND[cur][1]} as Fog Head</b>.`,
       ][ph];
       fig(`<div class="pan"><div class="pan-h"><span>The election, step ${ph + 1} of 6</span><span>${ph === 0 ? 'raw' : ph === 1 ? 'smoothed' : 'smoothed + weighted'}</span></div><table><tr><th></th>${COLS.map(([c, b]) => `<td class="ch">${c}<b>${b ? 'high = good' : 'low = good'}</b></td>`).join('')}<td class="ch">${ph >= 4 ? 'score' : ''}</td></tr>${wrow}${rows}</table><p>${say}</p><small>Readings are illustrative; the steps and thresholds are the paper’s.</small></div>`);
       return ph;
@@ -226,16 +226,16 @@ const TASK = [[1, 'U2', 64, 98], [2, 'U3', 22, 90], [6, 'U7', 81, 140], [7, 'U8'
 const ODDS = {U8: 0.58, U2: 0.30, U9: 0.12};
 BEATS.push({
   id: 'stage-2', short: 'Stage 2 · Tasks',
-  head: 'Stage 2: for every task, the Fog Head picks a main drone and a backup.',
-  body: 'A sensor asks the Fog Head for help with one task. The Fog Head describes every drone, rules some out, and a trained policy makes the pick. The task data then goes straight to the main drone.',
+  head: 'Stage 2: every task gets a primary drone and a backup.',
+  body: 'When a sensor needs something computed, it sends a request to the Fog Head. The head looks at how suitable each drone is for that particular task, rules out unsuitable candidates, and lets a trained policy choose the pair. The actual task data goes straight to the primary drone.',
   clever: '',
   method: 'Attention actor–critic · PPO',
   steps: [
-    {at: 0, name: 'Describe', chip: '16 features', id: 'features', note: 'Each drone gets 16 numbers for this task: battery, queue, delays, time to spare.'},
-    {at: 4, name: 'Filter', chip: 'Battery ≥ 30%', id: 'admission', note: 'Rule out drones under 30% battery or that can’t finish 25 ms before the deadline. Keep the best three.'},
-    {at: 8, name: 'Compare', chip: 'Self-attention', id: 'attention', note: 'Look at each of the three in light of the others.'},
-    {at: 11, name: 'Pick', chip: 'Actor', id: 'actorcritic', note: 'Choose a main drone, then a different backup with at least 15% battery.'},
-    {pre: true, name: 'Trained beforehand', chip: 'PPO', id: 'ppo', note: 'The policy learned offline in simulation. During the mission it only picks; it doesn’t keep learning.'},
+    {at: 0, name: 'Describe', chip: '16 features', id: 'features', note: 'Build a 16-feature description of each drone for this task, including its battery, queue, delays and remaining time before the deadline.'},
+    {at: 4, name: 'Filter', chip: 'Battery ≥ 30%', id: 'admission', note: 'For the primary, rule out drones below 30% battery or predicted to finish less than 25 ms before the deadline. Keep the three best eligible candidates.'},
+    {at: 8, name: 'Compare', chip: 'Self-attention', id: 'attention', note: 'Compare the three candidates in the context of one another.'},
+    {at: 11, name: 'Pick', chip: 'Actor', id: 'actorcritic', note: 'Choose a primary drone, then choose a different drone with at least 15% battery as its backup.'},
+    {pre: true, name: 'Trained beforehand', chip: 'PPO', id: 'ppo', note: 'The policy learns offline in simulation. During a mission it simply uses what it learned to make decisions.'},
   ],
   path: ['features', 'admission', 'attention', 'actorcritic', 'ppo'],
   deeper: {label: 'Walk through each step →', ids: ['features', 'admission', 'attention', 'actorcritic', 'ppo', 'tiers', 'reward', 'gae']},
@@ -259,11 +259,11 @@ BEATS.push({
         return `<tr class="${out || cut ? 'out' : ''}${role ? ' win' : ''}"><th>${n}${role}</th><td>${b}%</td><td>${f} ms</td><td class="sc">${last}</td></tr>`;
       }).join('');
       const say = [
-        `U5, the Fog Head that Stage 1 kept, gets a request: a task to finish within ${DL} ms. For each drone it works out 16 numbers for this exact task. Two are shown here.`,
-        `Admission: any drone under 30% battery, or that would finish later than ${ADM} ms (25 ms of safety margin), is ruled out. Of the rest, the best three go forward.`,
-        'Self-attention compares the three side by side, and the actor turns that into odds for each one.',
-        `${prim} is picked to run the task. For the backup, the actor picks again from the other drones with at least 15% battery: ${back}.`,
-        `The sensor sends the task data straight to ${prim}. The Fog Head only made the decision. If ${prim} fails, ${back} runs it.`,
+        `U5, the Fog Head we kept in Stage 1, receives a task request with a deadline of ${DL} ms. It calculates 16 features for each drone specifically for this task. We’re showing just two of them here.`,
+        `Admission: for the primary, we rule out any drone below 30% battery or predicted to finish later than ${ADM} ms. That leaves a 25 ms safety margin. The best three remaining candidates move on.`,
+        'Self-attention lets the candidates be compared in context. The actor uses those representations to assign a probability to each candidate.',
+        `The actor picks ${prim} as the primary. It then chooses a different drone with at least 15% battery as the backup: ${back}.`,
+        `The sensor sends its task data directly to ${prim}. All the Fog Head had to do was decide where it should go. If ${prim} fails, ${back} takes over.`,
       ][ph];
       fig(`<div class="pan"><div class="pan-h"><span>Inside the Fog Head · one task</span><span>deadline ${DL} ms</span></div><table class="t2"><tr><th></th><td class="ch">Battery</td><td class="ch">Finishes at</td><td class="ch">${ph >= 2 ? 'Policy odds' : ''}</td></tr>${rows}</table><p>${say}</p><small>Drone numbers and odds are illustrative; the rules are the paper’s.</small></div>`);
       return ph;
@@ -287,9 +287,9 @@ BEATS.push({
 // ---------------- 4. failure ----------------
 BEATS.push({
   id: 'failure', short: 'When a drone goes down',
-  head: 'When a drone fails, the swarm already knows who’s next.',
-  body: 'If the Fog Head fails or runs low, the next drone in the SPOTIS ranking takes over at once. If a task’s primary fails, its backup runs it.',
-  clever: 'Both fallbacks are decided before anything breaks, so recovery is just a lookup.',
+  head: 'What happens if one of the drones fails?',
+  body: 'If the Fog Head fails or its battery drops too low, the next drone in the SPOTIS ranking takes over. If the drone processing a task fails, the backup assigned to that task takes over instead.',
+  clever: 'In both cases, we already know which drone to turn to. There’s no need to start the selection process from scratch in the middle of a failure; the replacement is a lookup away.',
   path: ['backup'],
   deeper: {label: 'What the backup does while it waits \u2192', ids: ['backup', 'reliability']},
   img: 'img/beat4.webp', dur: 18, key: 10.4,
@@ -316,9 +316,9 @@ BEATS.push({
 const ROWS = [['This framework', 45, 'me'], ['ReLIEF', 39], ['FODAS', 22], ['No Fog Head', 19]];
 BEATS.push({
   id: 'results', short: 'How it did',
-  head: 'More tasks on time, less waiting, less energy.',
-  body: 'Deadlines run from 150 ms (urgent) to 550 ms. By the 150 ms mark this framework had already finished 45% of all tasks, more than any rival tested (paper, Fig. 4a).',
-  clever: 'Average delay 143.1 ms, 8–40% lower. Energy 156.5 J per task, 11–52% lower. ReLIEF and FODAS are earlier learning-based schedulers; “No Fog Head” has no coordinator.',
+  head: 'More tasks finished on time, with less delay and energy.',
+  body: 'Tasks have deadlines ranging from 150 ms for the urgent ones to 550 ms. By the time the first 150 ms had passed, our framework had already completed 45% of all tasks. None of the other methods we tested completed as many in that time (paper, Fig. 4a).',
+  clever: 'Average delay came down to 143.1 ms, an improvement of 8–40%. Average energy use was 156.5 J per task, 11–52% lower. We compared the framework with two existing learning-based schedulers, ReLIEF and FODAS, as well as a baseline with no coordinating Fog Head.',
   path: ['live'],
   deeper: {label: 'Run the whole swarm yourself →', ids: ['live', 'energy', 'reward', 'gae']},
   img: 'img/beat5.webp', dur: 18, key: 10,

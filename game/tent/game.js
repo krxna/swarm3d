@@ -39,14 +39,14 @@ function nextJob(g) {
   g.job = { sensor: Math.floor(r() * SENSORS.length), linkLoss: g.n === 3 || g.n === 5, note: '' };
   const order = [...g.drones].sort((a, b) => reply(g, a) - reply(g, b));
   if (g.n === 2 || (g.n > 3 && r() < .5)) {                 // the fastest drone is nearly flat: a trap
-    order[0].bat = .15; g.job.note = `D${order[0].id + 1} JUST FLEW A PATROL, SO ITS BATTERY IS LOW`;
+    order[0].bat = .15; g.job.note = `D${order[0].id + 1} JUST GOT BACK FROM PATROL. ITS BATTERY IS LOW`;
   }
   const ok = order.filter(d => d.bat >= COST);
   g.job.deadline = g.job.linkLoss   // link-loss job: the rule's pick still makes it via a fast backup; a slow backup won't
     ? Math.ceil((failAt(g, ok[0]) + DETECT + reply(g, ok[1])) / 10) * 10
     : Math.max(Math.ceil((reply(g, ok[1] ?? order[1]) + 20) / 10) * 10, 220 + Math.floor(r() * 9) * 20);
   } while (g.job.deadline > 550);
-  g.log = g.n === 1 ? 'PICK A MAIN DRONE: FAST REPLY, ENOUGH BATTERY' : 'PICK A MAIN DRONE';
+  g.log = g.n === 1 ? 'CHOOSE A MAIN DRONE WITH A FAST REPLY AND ENOUGH BATTERY' : 'CHOOSE A MAIN DRONE';
 }
 
 // The Fog Head's own rule: fastest drone with enough battery as main, next fastest as backup.
@@ -81,7 +81,7 @@ export function simulate(g) {
 
 export function pick(g, id) {
   if (g.phase !== 'pick' || !g.drones[id]) return false;
-  if (g.main == null) { g.main = id; g.log = 'NOW PICK A BACKUP, IN CASE THE MAIN FAILS'; return true; }
+  if (g.main == null) { g.main = id; g.log = 'NOW CHOOSE A BACKUP IN CASE THE FIRST DRONE FAILS'; return true; }
   if (id === g.main) return false;
   g.backup = id; g.plan = simulate(g); g.phase = 'run'; g.t = 0;
   g.log = `S${g.job.sensor + 1} SENDS ITS DATA TO D${g.main + 1}`;
@@ -94,7 +94,7 @@ export function step(g, dt) {
   const p = g.plan, seg = p.segs.find(s => g.t >= s.a && g.t < s.b);
   if (seg) g.log = {
     up: `S${p.sensor + 1} SENDS ITS DATA TO D${seg.d + 1}`, cpu: `D${seg.d + 1} COMPUTES THE ANSWER`, down: `D${seg.d + 1} SENDS THE ANSWER BACK`,
-    fail: seg.d === g.main ? `D${seg.d + 1} ${p.why === 'BATTERY' ? 'BATTERY DIED' : 'LOST ITS RADIO LINK'} — SWITCHING TO BACKUP D${g.backup + 1}` : `BACKUP D${seg.d + 1} HAS NO BATTERY EITHER`,
+    fail: seg.d === g.main ? `D${seg.d + 1} ${p.why === 'BATTERY' ? 'RAN OUT OF BATTERY' : 'LOST ITS RADIO LINK'}. SWITCHING TO BACKUP D${g.backup + 1}` : `BACKUP D${seg.d + 1} DOESN’T HAVE ENOUGH BATTERY EITHER`,
   }[seg.kind];
   if (g.t >= p.total) finish(g);
 }
@@ -121,14 +121,14 @@ export function explain(g) {
   let what = '';
   if (p.why) {
     const tf = p.segs.find(s => s.kind === 'fail').a;
-    what = `${M} ${p.why === 'BATTERY' ? 'RAN OUT OF BATTERY' : 'LOST ITS RADIO LINK'} AFTER ${tf} ms. SWITCHING TOOK ${DETECT} ms, ` +
-      (p.lost ? `AND BACKUP ${B} HAD NO BATTERY EITHER.` : `THEN BACKUP ${B} NEEDED ${reply(g, g.drones[g.backup])} ms.`) +
-      (p.why === 'LINK' ? ' NOBODY COULD SEE THAT DROP COMING: IT IS WHY EVERY JOB HAS A BACKUP, AND WHY THE BACKUP SHOULD BE FAST TOO.' : '') +
+    what = `${M} ${p.why === 'BATTERY' ? 'RAN OUT OF BATTERY' : 'LOST ITS RADIO LINK'} AFTER ${tf} ms. THE SWITCH TOOK ${DETECT} ms, ` +
+      (p.lost ? `AND BACKUP ${B} DIDN’T HAVE ENOUGH BATTERY EITHER.` : `AND BACKUP ${B} NEEDED ANOTHER ${reply(g, g.drones[g.backup])} ms.`) +
+      (p.why === 'LINK' ? ' THAT LINK FAILURE WAS UNPREDICTABLE. THAT’S WHY WE CHOOSE A BACKUP IN ADVANCE, AND WHY IT NEEDS TO BE FAST TOO.' : '') +
       ' ' + otherBackup(g, r.onTime);
-  } else what = `${M} ANSWERED ALONE; BACKUP ${B} WAS NOT NEEDED.`;
-  what += ' DRONES THAT SAT THIS JOB OUT GOT +10% BATTERY (A GAME SIMPLIFICATION).';
-  const verdict = r.matched ? 'SAME AS YOURS.' : r.swapped ? 'SAME DRONES, ROLES SWAPPED.' : r.onTime ? 'YOURS WORKED TOO.' : 'DIFFERENT FROM YOURS.';
-  const fog = `THE FOG HEAD'S RULE PICKS MAIN D${r.fog[0] + 1}, BACKUP D${r.fog[1] + 1} (FASTEST WITH ENOUGH BATTERY, THEN NEXT FASTEST). ${verdict}`;
+  } else what = `${M} SENT THE ANSWER BACK ON ITS OWN. BACKUP ${B} WASN’T NEEDED.`;
+  what += ' DRONES THAT DIDN’T WORK ON THIS JOB RECOVERED 10% BATTERY (A GAME SIMPLIFICATION).';
+  const verdict = r.matched ? 'SAME PICKS AS YOU.' : r.swapped ? 'SAME DRONES, OPPOSITE ROLES.' : r.onTime ? 'YOUR PICKS WORKED TOO.' : 'DIFFERENT PICKS THIS TIME.';
+  const fog = `THE FOG HEAD’S RULE CHOOSES MAIN D${r.fog[0] + 1}, BACKUP D${r.fog[1] + 1} (THE FASTEST DRONE WITH ENOUGH BATTERY, THEN THE NEXT FASTEST). ${verdict}`;
   return [head, what, fog];
 }
 
@@ -145,7 +145,7 @@ function otherBackup(g, onTime) {
   if (!alts.length) return '';
   const best = alts[0];
   return best.t <= dl ? `WITH D${best.d.id + 1} AS BACKUP IT WOULD HAVE ARRIVED IN ${best.t} ms: ON TIME.`
-    : `NO BACKUP COULD HAVE SAVED IT: EVEN D${best.d.id + 1} WOULD HAVE NEEDED ${best.t} ms.`;
+    : `NO BACKUP COULD HAVE MADE THE DEADLINE. EVEN D${best.d.id + 1} WOULD HAVE NEEDED ${best.t} ms.`;
 }
 
 export function next(g) {
@@ -275,8 +275,8 @@ export function draw(ctx, g, mode) {
     ctx.font = font(600, 14); ctx.fillStyle = AMB; ctx.fillText('> ' + g.log, 14, g.phase === 'pick' ? 352 : 382);
     if (g.phase === 'pick') {
       ctx.font = font(500, 11); ctx.fillStyle = DIM;
-      ctx.fillText(g.job.note || 'REPLY = RADIO TIME (DISTANCE) + COMPUTE TIME (HOW BUSY THE DRONE IS).', 14, 374);
-      ctx.fillText('A JOB USES 25% BATTERY; BELOW THAT A DRONE DIES MID-JOB. TAP A DRONE OR PRESS 1\u20136.', 14, 390);
+      ctx.fillText(g.job.note || 'REPLY TIME = RADIO TIME (DISTANCE) + COMPUTE TIME (HOW MUCH WORK THE DRONE HAS).', 14, 374);
+      ctx.fillText('EACH JOB USES 25% BATTERY. BELOW THAT, THE DRONE RUNS OUT MID-JOB. TAP A DRONE OR PRESS 1\u20136.', 14, 390);
     }
   }
   scan(ctx);
@@ -295,10 +295,10 @@ function wrap(ctx, text, x, y, w, lh, col) {
 function title(ctx) {
   ctx.textAlign = 'center'; ctx.fillStyle = AMB; ctx.font = font(700, 42); ctx.fillText('FOG HEAD', W / 2, 70);
   ctx.font = font(500, 14);
-  ['SENSORS ON THE GROUND SEND DATA THAT NEEDS AN', 'ANSWER FAST. DRONES OVERHEAD DO THE COMPUTING:', 'THAT IS FOG COMPUTING, A COMPUTER CLOSE BY.',
-   'THE FOG HEAD IS THE DRONE IN CHARGE. TAKE ITS SEAT:', 'FOR EACH JOB PICK A MAIN DRONE TO COMPUTE IT,', 'AND A BACKUP IN CASE THE MAIN FAILS.', '',
-   '5 JOBS. NO RUSH: THE CLOCK WAITS WHILE YOU CHOOSE.']
-    .forEach((s, i) => { ctx.fillStyle = i >= 3 && i <= 5 ? AMB : '#e8c79a'; ctx.fillText(s, W / 2, 125 + i * 24); });
+  ['SENSORS ON THE GROUND NEED ANSWERS FAST.', 'THE DRONES OVERHEAD CAN DO THE COMPUTING', 'INSTEAD OF A DISTANT CLOUD. THAT’S FOG COMPUTING.',
+   'THE FOG HEAD COORDINATES THE SWARM.', 'YOU’RE IN CHARGE: CHOOSE A MAIN DRONE FOR EACH JOB', 'AND A BACKUP IN CASE IT FAILS.', '',
+   '5 JOBS. TAKE YOUR TIME.', 'THE CLOCK WAITS UNTIL YOU CHOOSE.']
+    .forEach((s, i) => { ctx.fillStyle = i >= 3 && i <= 5 ? AMB : '#e8c79a'; ctx.fillText(s, W / 2, 115 + i * 24); });
   ctx.fillStyle = AMB; ctx.font = font(700, 16); ctx.fillText('▶ TAP TO START', W / 2, 345);
   scan(ctx);
 }
@@ -307,11 +307,11 @@ function end(ctx, g) {
   const on = g.results.filter(r => r.onTime).length, same = g.results.filter(r => r.matched).length;
   ctx.textAlign = 'center'; ctx.fillStyle = AMB;
   ctx.font = font(700, 30); ctx.fillText(`${on} OF ${JOBS} ANSWERED ON TIME`, W / 2, 110);
-  ctx.font = font(500, 15); ctx.fillStyle = '#e8c79a';
-  ctx.fillText(`YOUR PICKS MATCHED THE FOG HEAD'S RULE ${same} OF ${JOBS} TIMES.`, W / 2, 160);
+  ctx.font = font(500, 14); ctx.fillStyle = '#e8c79a';
+  ctx.fillText(`YOU MADE THE SAME PICKS AS THE FOG HEAD’S RULE ${same} OUT OF ${JOBS} TIMES.`, W / 2, 160);
   ctx.font = font(500, 14);
-  ['A BACKUP MEANS THE ANSWER STILL ARRIVES, BUT', 'SWITCHING COSTS TIME, SO THE BACKUP MUST BE FAST TOO.', '',
-   'IN THE REAL SWARM NOBODY CLICKS: THE FOG HEAD MAKES', 'THIS PICK ITSELF FOR EVERY JOB, IN MILLISECONDS.']
+  ['A BACKUP GIVES THE JOB ANOTHER CHANCE, BUT', 'SWITCHING TAKES TIME. THE BACKUP NEEDS TO BE FAST TOO.', '',
+   'IN THE ACTUAL SWARM, THE FOG HEAD MAKES THESE', 'DECISIONS AUTOMATICALLY FOR EVERY JOB, IN MILLISECONDS.']
     .forEach((s, i) => ctx.fillText(s, W / 2, 205 + i * 23));
   ctx.fillStyle = AMB; ctx.font = font(700, 15); ctx.fillText('▶ TAP TO PLAY AGAIN', W / 2, 345);
   scan(ctx);

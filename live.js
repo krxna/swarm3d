@@ -4,12 +4,12 @@ const {V, clamp, gauss, rnd} = H;
 const BEN = [true, true, true, false, false, true];
 CH.push({
   id: 'live', group: 'Putting it together', short: 'Try the swarm', title: 'See the whole swarm at work',
-  simple: 'Watch 20 drones over 4 busy areas check who should hold the radio every second. Each new job goes to a main drone with a backup. Simulate a failure of the radio holder and see how the swarm recovers.',
+  simple: 'Here’s what all of this looks like together: 20 drones following 4 busy IoT areas. In this demo, the swarm checks once a second which drone should coordinate it. Every new task gets a primary and a backup. Try taking the Fog Head offline and see how the others respond.',
   analogy: null,
-  why: 'You can see how the pieces from the earlier chapters work together in the full system.',
-  tech: 'Each period, Stage 1 takes noisy readings, filters them with Kalman per node and smooths the MEREC weights with Kalman too. Then come the KL gate (θ = 0.05), fixed-bound SPOTIS and a simple score margin standing in for the paper\u2019s gain-versus-cost handover check. For Stage 2, the demo uses a weighted stand-in for the trained attention-PPO policy that runs in Python (neural.py). It still screens candidates, messages the head and uses cold-backup failover.',
+  why: 'This is where the two stages come together. You can see how choosing a stable coordinator affects the way the swarm handles incoming tasks and failures.',
+  tech: 'At each check, Stage 1 applies a per-node Kalman filter to the noisy readings and also smooths the MEREC weights with Kalman filtering. The KL gate (θ = 0.05) is followed by fixed-bound SPOTIS ranking and a simple score margin that approximates the paper’s gain-versus-cost handover rule. For Stage 2, this browser demo uses a weighted approximation of the trained attention-PPO policy implemented in Python (neural.py). It demonstrates candidate screening, control messages to the Fog Head and cold-backup failover, rather than running the trained neural network itself.',
   eq: null,
-  see: ['The orange-red drone with the beacon holds the radio (the head). Tier 1 is dark, Tier 2 is blue and failed drones go grey.', 'The brown rings mark IoT hotspots. They drift slowly and the swarm follows.', 'Little brown dots carry control messages to the radio holder. Orange-red packets take the job to the drone that was picked.'],
+  see: ['The orange-red drone with the beacon is the Fog Head. Tier 1 drones are dark, Tier 2 drones are blue and failed drones turn grey.', 'The brown rings mark IoT hotspots. They drift slowly and the swarm follows.', 'The small brown dots are control messages travelling to the Fog Head. Orange-red packets carry the actual task data to the selected drone.'],
   links: [],
   cam: [170, 150, 200], target: [0, 0, 0], dur: 24,
   build({scene: S, ui, out}) {
