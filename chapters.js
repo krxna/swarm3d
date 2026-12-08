@@ -291,7 +291,7 @@ CH.push({
       return {d, vals, bars, ph: H.rnd() * 6};
     });
     CK.forEach((k, j) => { const a = j / 6 * Math.PI * 2; axisLabel(S, k, -36 + Math.cos(a) * 7.5, 2, Math.sin(a) * 7.5, {size: 1.4, color: CC[j]}); });
-    out('<div class="key">' + CN.map((n, j) => `<span><i style="background:${CC[j]}"></i>${CK[j]} \u00b7 ${n} ${BEN[j] ? '\u2191' : '\u2193'}</span>`).join('') + '</div>');
+    out('<div class="key">' + [true, false].map(b => `<div><strong>${b ? 'Higher is better' : 'Lower is better'}</strong>` + CN.map((n, j) => BEN[j] === b ? `<span><i style="background:${CC[j]}"></i>${CK[j]} \u00b7 ${n}</span>` : '').join('') + '</div>').join('') + '</div>');
     return (dt, t) => ds.forEach(o => {
       o.d.spin(dt);
       o.bars.forEach((b, j) => { const val = clamp(o.vals[j] + Math.sin(t * 0.7 + o.ph + j) * 0.12, 0.05, 1), h = val * 12; b.scale.y = h; b.position.set(b.userData.x, h / 2, b.userData.z); });

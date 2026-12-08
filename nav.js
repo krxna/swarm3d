@@ -27,21 +27,25 @@
   });
   $('#toStory').addEventListener('click', toApp);
   $('#toIndex').addEventListener('click', close);
-  $('#scrollHint').onclick = () => $('#intro').scrollIntoView({behavior: still ? 'auto' : 'smooth'});
-  $('#start').onclick = () => beat(0);
+  $('#scrollHint').onclick = () => $('#game').scrollIntoView({behavior: still ? 'auto' : 'smooth'});
+  addEventListener('message', e => {
+    if (e.source !== $('#game iframe').contentWindow) return;
+    if (e.data === 'start-story') { document.body.classList.remove('playing'); beat(0); }
+    if (e.data.state) { const on = e.data.state !== 'tent'; if (on) $('#game').scrollIntoView(); document.body.classList.toggle('playing', on); }
+  });
 
   // ---- which section is on screen (drives the terminal and the active link)
   let where = 'hero';
   const ratios = {};
   const io = new IntersectionObserver(es => { es.forEach(e => ratios[e.target.id] = e.intersectionRatio); where = Object.keys(ratios).sort((a, b) => ratios[b] - ratios[a])[0]; }, {threshold: [0, .25, .5, .75, 1]});
-  ['hero', 'intro', 'app'].forEach(id => io.observe(document.getElementById(id)));
+  ['hero', 'game', 'app'].forEach(id => io.observe(document.getElementById(id)));
 
   // ---- navbar: cursor flashlight + active link
   const bar = $('#bar');
   bar.addEventListener('pointermove', e => { const r = bar.getBoundingClientRect(); bar.style.setProperty('--mx', e.clientX - r.left + 'px'); bar.style.setProperty('--my', e.clientY - r.top + 'px'); });
   bar.addEventListener('pointerleave', () => bar.style.setProperty('--mx', '-999px'));
   const links = [...document.querySelectorAll('#bar .center button')];
-  const markActive = s => { const c = s.chapter == null ? s.cur : s.chapter, k = c === 1 ? 1 : c === 2 ? 2 : s.view === 'concept' && c !== 0 ? 3 : 0; links.forEach((a, i) => a.classList.toggle('active', i === k)); };
+  const markActive = s => { const c = s.chapter == null ? s.cur : s.chapter, k = c === 1 ? 1 : c === 2 ? 2 : s.view === 'concept' && c !== 0 ? 3 : 0; links.forEach((a, i) => a.classList.toggle('active', where === 'app' && i === k)); };
 
   // ---- status terminal: says what the swarm is doing in the part of the page you're looking at
   const BEAT_STATUS = {problem: 'sensors pinging', 'stage-1': 'ranking 80', 'stage-2': 'assigning tasks', failure: 'backup taking over', results: 'tallying results'};
@@ -53,7 +57,7 @@
     if (openEl === $('#crt')) return ['reading raw', 0];
     if (performance.now() - lastInput > 25000) return ['idle', 0];
     if (where === 'hero') return [['fire spotted', 1], ['sensors pinging', 1], ['head steady', 0]][Math.floor(performance.now() / 5200) % 3];
-    if (where === 'intro') return ['online', 0];
+    if (where === 'game') return ['you are the head', 1];
     if (s.ended) return ['fire’s out', 0];
     const b = BEATS[s.chapter == null ? s.cur : s.chapter];
     if (s.view === 'concept') return [(b ? b.id : 'concepts') + ' / ' + CH[s.cur].id, 0]; return [b && BEAT_STATUS[b.id] || 'online', 1];
@@ -97,8 +101,6 @@
     });
     rule('concepts');
     CH.forEach(c => { const d = line('item', '- '); d.append(chip(c.short, {concept: c.id}), document.createTextNode(' — ' + c.simple)); });
-    rule('source');
-    const src = line('kv', 'code'.padEnd(12, '.') + ' '); const a = el('a', '', 'github.com/krxna/swarm3d'); a.href = 'https://github.com/krxna/swarm3d'; a.target = '_blank'; a.rel = 'noopener'; src.append(a);
     const p = line('prompt', 'fog-head@swarm:~$ '); p.append(el('i', 'cur'));
     crtBody.replaceChildren(...out);
     // print line by line, like a slow terminal

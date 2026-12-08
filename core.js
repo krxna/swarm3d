@@ -185,6 +185,7 @@ const APP = {};
     const box = new THREE.Box3(new THREE.Vector3(-128, -74, -128), new THREE.Vector3(128, 50, 128));
     const pts = [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
     const cam = camera.clone(), q = new THREE.Vector3();
+    cam.clearViewOffset(); cam.updateProjectionMatrix();
     const fits = d => { cam.position.copy(t).addScaledVector(dir, d); cam.lookAt(t); cam.updateMatrixWorld(); return pts.every(v => { q.copy(v).project(cam); return Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.93; }); };
     let lo = 50, hi = 3000; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; fits(m) ? hi = m : lo = m; }
     SK = hi / base;
@@ -223,7 +224,7 @@ const APP = {};
   function setView(v) {
     view = v; $('app').dataset.view = v;
     $('stageL').textContent = v === 'concept' ? 'Live model' : 'Simulation';
-    $('stageR').textContent = v === 'concept' ? 'Drag to turn \u00b7 scroll to zoom' : 'Scene and timing are illustrative \u00b7 every number is from the paper';
+    $('stageR').textContent = v === 'concept' ? 'Drag to turn\u2003\u00b7\u2003Scroll to zoom' : '';
     $('reset').hidden = v !== 'concept';
     controls.enabled = v === "concept";
     APP.resize && APP.resize();
@@ -318,12 +319,17 @@ const APP = {};
     camera.position.set(80, 70, 110);
     controls = new THREE.OrbitControls(camera, canvas);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
-    const resize = APP.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
-      // story on a wide screen: push the scene centre right, clear of the placard
+    const resize = APP.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false);
+      // decision card on the stage: frame the scene in the part left of the card, let it run on under the card
+      const pan = view === 'story' && innerWidth > 800 && $('bfig').querySelector('.pan'), fw = pan ? Math.max(w / 2, $('bfig').getBoundingClientRect().left - canvas.getBoundingClientRect().left - 24) : w;
+      camera.aspect = fw / h; if (pan) camera.setViewOffset(fw, h, 0, 0, w, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix(); fitStory(); };
     const ro = new ResizeObserver(() => { resize(); if (view === 'concept' && camK >= 1) { const f = frame(cur); camera.position.copy(f.pos); controls.target.copy(f.target); } }); ro.observe(canvas); resize();
     // the app sits below the hero: hold the story clock and skip rendering while it's off screen
     new IntersectionObserver(([e]) => inView = e.isIntersecting, {threshold: .15}).observe($('app'));
+    // tell the reader when a side card has more below
+    ['placard', 'concept', 'bfig'].forEach(id => { const el = $(id), chk = () => el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+      el.addEventListener('scroll', chk, {passive: true}); el.addEventListener('toggle', chk, true); new MutationObserver(chk).observe(el, {childList: true, subtree: true, characterData: true}); new ResizeObserver(chk).observe(el); });
     APP.story = story; APP.concept = concept; APP.state = () => ({view, cur, ended, chapter: chapterOf()});
     SEQ = BEATS.flatMap((b, k) => [{b: k}, ...(b.path || []).map(id => ({b: k, c: CH.findIndex(c => c.id === id)})).filter(s => s.c >= 0)]);
 

@@ -24,6 +24,7 @@ const AZ = 0.95, EL = 0.62;
 const orbit = (c, dist, az = AZ) => [c[0] + Math.cos(az) * Math.cos(EL) * dist, c[1] + Math.sin(EL) * dist, c[2] + Math.sin(az) * Math.cos(EL) * dist];
 const OV = [0, 0, 0], OVD = 400, FD = 235;
 const HOT = [[-62, -38], [48, -58], [-40, 56], [62, 40]];
+const HEAD = [-48, 22, -26], U8 = [50, 22, 30], MID = [0, 20, 1]; // just inboard of HOT[0] (Fog Head U5) and HOT[3] (U8, Stage 2 sensor), so the close-ups stay full of board
 
 const IDLE = '#7a6a52';
 function world(S, {n = 12, cloud = false} = {}) {
@@ -37,7 +38,7 @@ function world(S, {n = 12, cloud = false} = {}) {
   // plinth + terrain
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({map: tex(), color: H.isDark() ? '#8c8a82' : '#cfccc3'}));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
-  const plinth = H.box(246, 14, 246, P.wood); plinth.position.y = -7.05; S.add(plinth);
+  const plinth = H.box(246, 14, 246, P.wood); plinth.position.y = -7.6; // top 0.6 under the terrain: closer z-fights (brown flicker) S.add(plinth);
   const base = H.box(256, 60, 256, H.isDark() ? '#0b0c0a' : '#b9bdb2'); base.position.y = -44; S.add(base);
   // sensors: posts with amber lamps around each hotspot
   const sensors = [];
@@ -170,10 +171,13 @@ BEATS.push({
   path: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover'],
   deeper: {label: 'Walk through each step →', ids: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover', 'energy', 'reliability', 'workload']},
   img: 'img/beat2.webp', dur: 19, key: 13,
-  cam: path([[0, orbit(OV, OVD), OV], [19, orbit(OV, OVD - 50, AZ + 0.15), OV]]),
+  // follow the step: reports land on the head, gate fires at the head, ranks are board-wide, handover spans head and U8
+  cam: path([[0, orbit(OV, OVD), OV], [2, orbit(HEAD, FD - 85), HEAD], [8.6, orbit(HEAD, FD - 70, AZ + 0.25), HEAD], [9.4, orbit(HEAD, FD - 100, AZ + 0.2), HEAD], [11.8, orbit(HEAD, FD - 100, AZ + 0.3), HEAD],
+    [12.8, orbit(OV, OVD - 40), OV], [14.6, orbit(OV, OVD - 40, AZ + 0.06), OV], [15.6, orbit(MID, OVD - 90), MID], [19, orbit(MID, OVD - 110, AZ + 0.1), MID]]),
   build({scene: S, fig}) {
     const W = world(S), P = H.pal;
     W.setRadio(4);
+    CAND.forEach(([i, n]) => W.tag(i === 4 ? `${n} · Fog Head` : n, i, 12)); // name the drones the panel rows talk about, until scores replace them
     const X = CAND.map(c => c[2]), w = merecW(X), wPrev = [0.30, 0.12, 0.10, 0.20, 0.14, 0.14];
     const kl = w.reduce((a, v, j) => a + v * Math.log(v / wPrev[j]), 0);
     const sc = CAND.map((c, k) => spotis(X[k], w)), order = sc.map((_, k) => k).sort((a, b) => sc[a] - sc[b]);
@@ -195,7 +199,7 @@ BEATS.push({
         `SPOTIS: each score is the weighted distance from a perfect drone. Lowest wins: <b>${CAND[best][1]}</b> (${sc[best].toFixed(3)}).`,
         best === cur ? `${CAND[cur][1]} is already the Fog Head, so nothing changes.` : `${CAND[best][1]} now beats head ${CAND[cur][1]} (${sc[best].toFixed(3)} vs ${sc[cur].toFixed(3)}). Gain: ${CAND[best][1]} would answer the swarm about 1.8 ms faster. Cost: about 3.2 ms to set up and sync state to the 11 other drones. 1.8 < 3.2, so <b>${CAND[cur][1]} stays Fog Head</b>.`,
       ][ph];
-      fig(`<div class="pan"><div class="pan-h"><span>The election, step ${ph + 1} of 6</span><span>${ph === 0 ? 'raw' : ph === 1 ? 'smoothed' : 'smoothed + weighted'}</span></div><table><tr><th></th>${COLS.map(([c, b]) => `<td class="ch">${c}<b>${b ? '↑' : '↓'}</b></td>`).join('')}<td class="ch">${ph >= 4 ? 'score' : ''}</td></tr>${wrow}${rows}</table><p>${say}</p><small>Readings are illustrative; the steps and thresholds are the paper’s.</small></div>`);
+      fig(`<div class="pan"><div class="pan-h"><span>The election, step ${ph + 1} of 6</span><span>${ph === 0 ? 'raw' : ph === 1 ? 'smoothed' : 'smoothed + weighted'}</span></div><table><tr><th></th>${COLS.map(([c, b]) => `<td class="ch">${c}<b>${b ? 'high = good' : 'low = good'}</b></td>`).join('')}<td class="ch">${ph >= 4 ? 'score' : ''}</td></tr>${wrow}${rows}</table><p>${say}</p><small>Readings are illustrative; the steps and thresholds are the paper’s.</small></div>`);
       return ph;
     };
     return (dt, t) => {
@@ -236,7 +240,9 @@ BEATS.push({
   path: ['features', 'admission', 'attention', 'actorcritic', 'ppo'],
   deeper: {label: 'Walk through each step →', ids: ['features', 'admission', 'attention', 'actorcritic', 'ppo', 'tiers', 'reward', 'gae']},
   img: 'img/beat3.webp', dur: 19, key: 12,
-  cam: path([[0, orbit(OV, OVD), OV], [19, orbit(OV, OVD - 50, AZ + 0.12), OV]]),
+  // request travels sensor -> head, rejections are board-wide, the pick happens at the head, data lands on U8
+  cam: path([[0, orbit(MID, OVD - 90), MID], [3, orbit(HEAD, FD - 80), HEAD], [4.6, orbit(OV, OVD - 40), OV], [7.6, orbit(OV, OVD - 40, AZ + 0.06), OV],
+    [8.6, orbit(HEAD, FD - 85), HEAD], [10.6, orbit(HEAD, FD - 85, AZ + 0.2), HEAD], [11.6, orbit(MID, OVD - 90), MID], [14, orbit(MID, OVD - 100), MID], [15, orbit(U8, FD - 80), U8], [19, orbit(U8, FD - 95, AZ + 0.15), U8]]),
   build({scene: S, fig}) {
     const W = world(S), P = H.pal, s = W.sensors[12], DL = 150, ADM = DL - 25;
     W.setRadio(4);

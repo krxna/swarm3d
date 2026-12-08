@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fogswarm — tent hero, play outside</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--f:'Helvetica Neue',Helvetica,Arial,sans-serif;--mono:'Instrument Sans',sans-serif;--amb:#ffb347;--blue:#7cc4ff;--red:#ff5a3c;--ink:rgba(14,9,5,.82)}
+html,body{margin:0;height:100%;background:#0b0805;overflow:hidden;color:#f6f6f4;font-family:var(--f)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.copy{position:fixed;left:4vw;top:12vh;max-width:19vw;transition:opacity .6s,transform .6s;pointer-events:none}
+.copy small{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#e2683c}
+.copy h1{font:400 clamp(26px,2.7vw,46px)/1.04 var(--f);letter-spacing:-.035em;margin:14px 0 18px;text-shadow:0 2px 30px rgba(0,0,0,.6)}
+.copy p{font:500 15px/1.45 var(--f);color:#c9c8c3;margin:0;max-width:16vw;text-wrap:pretty}
+.tip{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);font:600 12px var(--mono);letter-spacing:.3em;color:var(--amb);text-shadow:0 0 12px rgba(255,179,71,.6);transition:opacity .4s}
+#skip{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);background:none;border:0;padding:4px 8px;cursor:pointer;font:600 10px var(--mono);letter-spacing:.24em;color:rgba(255,179,71,.55);transition:color .2s}
+#skip:hover{color:var(--amb)}
+body:not(.s-tent) #skip{display:none}
+body:not(.s-tent) .copy{opacity:0;transform:translateX(-30px)}
+body:not(.s-tent):not(.s-zoom) .tip{opacity:0}
+.back{position:fixed;left:24px;top:22px;z-index:5;font:600 11px var(--mono);letter-spacing:.2em;color:var(--amb);background:var(--ink);border:1px solid rgba(255,179,71,.35);padding:9px 14px;cursor:pointer;display:none}
+.s-zoom .back,.s-field .back{display:block}
+.s-walk .tip,.s-walk .back{display:none}
+.loading{position:fixed;inset:0;display:grid;place-items:center;font:600 11px var(--mono);letter-spacing:.3em;color:rgba(246,246,244,.5);background:#0b0805;transition:opacity .8s;z-index:9}
+
+/* ---- field HUD ---- */
+#hud{position:fixed;inset:0;pointer-events:none;font-family:var(--mono);display:none}
+.s-field #hud{display:block}
+#hud .top{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;gap:26px;align-items:center;background:var(--ink);border:1px solid rgba(255,179,71,.25);padding:10px 18px;font:600 12px var(--mono);letter-spacing:.12em;color:rgba(255,179,71,.6)}
+#hud .top b{color:var(--amb);font-weight:700}
+#list{position:absolute;right:22px;top:80px;width:330px;background:var(--ink);border:1px solid rgba(255,179,71,.25);pointer-events:auto}
+#list .hd,#list .row{display:grid;grid-template-columns:58px 150px 1fr;align-items:center;padding:0 12px}
+#list .hd{font:600 10px var(--mono);letter-spacing:.14em;color:rgba(255,179,71,.5);height:30px}
+#list .row{height:52px;border-top:1px solid rgba(255,179,71,.12);cursor:pointer;color:var(--amb)}
+#list .row:hover{background:rgba(255,179,71,.07)}
+#list .row.main{outline:2px solid var(--amb);outline-offset:-2px}
+#list .row.backup{outline:2px solid var(--blue);outline-offset:-2px;color:var(--blue)}
+#list .id{font:700 15px var(--mono)}#list .role{display:block;font:600 9px var(--mono);letter-spacing:.12em}
+#list .ms{font:700 15px var(--mono)}#list .sub{display:block;font:500 9px var(--mono);letter-spacing:.1em;opacity:.7}
+#list .slow{color:var(--red)}
+#list .bar{height:8px;background:rgba(255,179,71,.14);position:relative}
+#list .bar i{position:absolute;inset:0 auto 0 0;background:var(--amb)}
+#list .bar::after{content:"";position:absolute;left:25%;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.55)}
+#list .low .bar i{background:var(--red)}#list .low .sub{color:var(--red);opacity:1}
+#bottom{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(760px,70vw);background:var(--ink);border:1px solid rgba(255,179,71,.25);padding:14px 18px;pointer-events:auto}
+#say{font:700 16px var(--mono);color:var(--amb);letter-spacing:.04em}
+#sub{font:500 12px/1.5 var(--mono);color:rgba(255,179,71,.65);margin-top:6px}
+#clock{display:none;margin-top:12px;position:relative;height:8px;background:rgba(255,179,71,.14)}
+#clock i{position:absolute;inset:0 auto 0 0;background:var(--amb)}
+#clock .dl{position:absolute;top:-5px;bottom:-5px;width:2px;background:#fff}
+#clock .dl span{position:absolute;top:16px;transform:translateX(-50%);white-space:nowrap;font:600 10px var(--mono);color:rgba(255,179,71,.7)}
+#clock em{position:absolute;left:0;top:14px;font:600 11px var(--mono);font-style:normal;color:var(--amb)}
+.run #clock{display:block;margin-bottom:22px}
+#next{display:none;float:right;margin-top:-4px;font:700 12px var(--mono);letter-spacing:.14em;background:var(--amb);color:#140c05;border:0;padding:9px 14px;cursor:pointer}
+.run #next{display:block}
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,80vw);background:var(--ink);border:1px solid rgba(255,179,71,.35);padding:30px 34px;text-align:center;pointer-events:auto;display:none;backdrop-filter:blur(6px)}
+.card h2{font:700 30px var(--mono);color:var(--amb);margin:0 0 16px;letter-spacing:.04em}
+.card p{font:500 14px/1.6 var(--mono);color:#e8c79a;margin:0 0 12px}
+.card p b{color:var(--amb)}
+.card button{margin-top:10px;font:700 13px var(--mono);letter-spacing:.14em;background:var(--amb);color:#140c05;border:0;padding:12px 20px;cursor:pointer}
+.intro #introCard,.end #endCard{display:block}
+.intro #bottom,.intro #list,.end #bottom,.end #list{display:none}
+#hud .top,#list,#bottom,.card{z-index:2}
+.lbl{--dx:0px;--lift:0px;z-index:1;position:absolute;transform:translate(calc(-50% + var(--dx)),calc(-100% - 34px - var(--lift)));white-space:nowrap;font:700 12px var(--mono);color:var(--amb);background:rgba(10,7,4,.9);border:1px solid rgba(255,179,71,.5);padding:4px 8px 5px;text-align:center;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,.6)}
+.lbl::after{content:"";position:absolute;left:calc(50% - var(--dx));top:100%;width:1px;height:calc(31px + var(--lift));background:currentColor;opacity:.75}
+.lbl::before{content:"";position:absolute;left:calc(50% - var(--dx));top:calc(100% + 29px + var(--lift));width:5px;height:5px;margin-left:-2px;border-radius:50%;background:currentColor}
+.lbl.dim{color:rgba(255,179,71,.6);border-color:rgba(255,179,71,.22)}.lbl.blue{color:var(--blue);border-color:var(--blue)}.lbl.red{color:var(--red);border-color:var(--red)}
+.lbl.hot{color:#fff;border-color:#fff}
+.lbl small{display:block;font:500 10px var(--mono);opacity:.85;margin-top:1px}
+.lbl.sensor{font-size:13px}
+.lbl.below{transform:translate(calc(-50% + var(--dx)),calc(34px + var(--lift)))}.lbl.below::after{top:auto;bottom:100%}.lbl.below::before{top:auto;bottom:calc(100% + 29px + var(--lift))}
+#list .row.hot{background:rgba(255,179,71,.16)}
+.card #story{background:none;color:var(--amb);border:1px solid var(--amb)}
+</style>
+</head>
+<body class="s-tent">
+<canvas id="c"></canvas>
+<div class="copy">
+  <small>A unified UAV selection &amp; task distribution framework</small>
+  <h1>Drones can be the computer when the ground network can’t.</h1>
+  <p>Sensors need answers within 150 to 550 ms. One drone, the Fog Head, coordinates: Stage 1 elects it, Stage 2 gives every job a main drone and a backup. Take its seat.</p>
+</div>
+<div class="tip">CLICK THE CONSOLE TO PLAY</div>
+<button id="skip">SCROLL TO SEE HOW IT WORKS ↓</button>
+
+<div id="hud" class="intro">
+  <div class="top"><span>FOG HEAD</span><span>JOB <b id="job">1</b>/<b id="jobs">5</b></span><span>ON TIME <b id="ontime">0</b></span><span>DEADLINE <b id="dl">0</b> ms</span><span id="mode">CLOCK PAUSED</span></div>
+  <div id="list"><div class="hd"><span>DRONE</span><span>REPLY ms</span><span>BATTERY</span></div><div id="rows"></div></div>
+  <div id="bottom"><button id="next">NEXT JOB ▶</button><div id="say"></div><div id="sub"></div>
+    <div id="clock"><i></i><div class="dl"><span></span></div><em></em></div></div>
+  <div class="card" id="introCard">
+    <h2>TAKE THE FOG HEAD’S SEAT</h2>
+    <p>The fire has cut the ground network. Sensors in the forest still send data that needs an answer fast, so the <b>drones overhead do the computing</b>. That is fog computing: a computer close by instead of a far-off cloud.</p>
+    <p>The Fog Head is the drone in charge. For each job, pick a <b>MAIN</b> drone to compute it and a <b style="color:var(--blue)">BACKUP</b> in case the main fails.</p>
+    <p>5 jobs. No rush: the clock waits while you choose.</p>
+    <button id="go">START ▶</button>
+  </div>
+  <div class="card" id="endCard"><h2 id="endH"></h2><p id="endP"></p>
+    <p>A backup means the answer still arrives, but switching costs time, so the backup must be fast too.</p>
+    <p>In the real swarm nobody clicks: the Fog Head makes this pick itself for every job, in milliseconds.</p>
+    <button id="again">PLAY AGAIN ▶</button> <button id="story">START THE STORY ▶</button></div>
+  <div id="labels"></div>
+</div>
+
+<button class="back" id="back">← BACK</button>
+<div class="loading" id="loading">LOADING THE TENT</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as G from './tent/game.js';
+
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, .02, 900);
+
+// outdoor post: bloom on anything brighter than 1 (fire, LEDs, moon), then tone map, then vignette + grain
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .55, .9); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float t;varying vec2 vUv;
+    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}
+    void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=(vUv-.5)*vec2(1.,.75);
+      c.rgb*=mix(.5,1.,smoothstep(.75,.2,length(d)));c.rgb+=(h(vUv*913.)-.5)*.03;gl_FragColor=c;}`
+});
+composer.addPass(grade);
+const tl = new THREE.TextureLoader();
+const tex = (url, flip = false) => { const t = tl.load(url); t.colorSpace = THREE.SRGBColorSpace; t.flipY = flip; t.anisotropy = 8; return t; };
+
+// ================= the tent (same as tent.html) =================
+const b2t = (x, y, z) => new THREE.Vector3(x, z, -y);
+const HOME_POS = b2t(-.1, -1, .8);
+const HOME_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(b2t(.9744, -.225, 0), b2t(.0039, .017, .9998), b2t(-.2249, -.9742, .0175)));
+const tent = new THREE.Group(); scene.add(tent);
+{
+  const D = 60, w = 2 * D * 1.5;
+  const bd = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 9 / 16), new THREE.MeshBasicMaterial({ map: tex('tent/backdrop.webp', true), depthWrite: false, depthTest: false, fog: false, transparent: true }));
+  bd.quaternion.copy(HOME_Q); bd.position.copy(HOME_POS).add(new THREE.Vector3(0, 0, -D).applyQuaternion(HOME_Q)); bd.renderOrder = 1;   // drawn over the live forest (crossfade), under the tent (tent draws last)
+  tent.add(bd); tent.userData.bd = bd;
+}
+const screen = document.createElement('canvas'); screen.width = 640; screen.height = 400;
+const sctx = screen.getContext('2d');
+const screenTex = new THREE.CanvasTexture(screen); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.flipY = false;
+const baked = []; let screenMesh, kitMesh;
+new GLTFLoader().load('tent/interior.glb', gltf => {
+  const maps = { Shell: 'tent/Shell_LM.webp', Kit: 'tent/Kit_LM.webp', Map: 'tent/Map_LM.webp' };
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.name === 'Console_Screen') { screenMesh = o; o.renderOrder = 2; o.material = new THREE.MeshBasicMaterial({ map: screenTex, fog: false, transparent: true }); return; }
+    o.material = new THREE.MeshBasicMaterial({ map: tex(maps[o.name]), fog: false, transparent: true }); o.renderOrder = 2; baked.push(o.material);
+    if (o.name === 'Kit') kitMesh = o;
+  });
+  tent.add(gltf.scene);
+  $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 900);
+});
+function drawLaunch(now) {   // the console only launches the mission
+  const c = sctx; c.fillStyle = '#120c05'; c.fillRect(0, 0, 640, 400); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#ffb347'; c.font = '700 42px ui-monospace,Menlo,monospace'; c.fillText('FOG HEAD', 320, 90);
+  c.font = '500 15px ui-monospace,Menlo,monospace'; c.fillStyle = '#e8c79a';
+  ['GROUND NETWORK: DOWN (FIRE)', '12 SENSORS ONLINE', '6 DRONES CHARGED AND READY'].forEach((s, i) => c.fillText(s, 320, 160 + i * 28));
+  // always on screen (pulsing, never blinking off) so it never looks frozen
+  c.globalAlpha = .6 + .4 * Math.abs(Math.sin(now / 520));
+  c.strokeStyle = c.fillStyle = '#ffb347'; c.lineWidth = 2; c.strokeRect(150, 290, 340, 52);
+  c.font = '700 18px ui-monospace,Menlo,monospace'; c.fillText('▶ CLICK TO LAUNCH', 320, 316);
+  c.globalAlpha = 1; c.font = '500 12px ui-monospace,Menlo,monospace'; c.fillStyle = '#e8c79a'; c.fillText('YOU WILL STEP OUTSIDE THE TENT', 320, 365);
+  c.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < 400; y += 3) c.fillRect(0, y, 640, 1);
+  screenTex.needsUpdate = true;
+}
+const SC = b2t(.58, .34, .7025), SN = b2t(0, -.978, .208).normalize();
+function zoomPose() {
+  const t = Math.tan(THREE.MathUtils.degToRad(16)), d = Math.max(.125 / t, .17 / (t * camera.aspect));
+  const pos = SC.clone().addScaledVector(SN, d);
+  return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, SC, new THREE.Vector3(0, 1, 0))), fov: 32 };
+}
+const homeFov = () => Math.min(75, THREE.MathUtils.radToDeg(2 * Math.atan(1 / camera.aspect)));   // 90° wide
+
+// ================= the forest outside (assets built in Blender: tent/field/*) =================
+const field = new THREE.Group(); scene.add(field);
+renderer.toneMapping = THREE.NeutralToneMapping;   // near-identity below white, so the baked tent keeps its look
+scene.fog = new THREE.FogExp2(0x0d0a0e, .0075);
+
+const W = ([x, y], h = 0) => new THREE.Vector3((x - .5) * 44, h, -40 + y * 34);   // game map -> metres; tent door at z = -1.5
+const ALT = 13, HEAD_ALT = 15, FIRE_Z = -52;
+const draco = new DRACOLoader(); draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+const gltf = new GLTFLoader(); gltf.setDRACOLoader(draco);
+const glb = url => new Promise(res => gltf.load(url, g => res(g.scene)));
+const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(11);
+// Cycles-rendered 360° sky (tent/field/field.blend, scene "Sky") on an inside-out dome that follows the camera.
+// scale.x = -1 un-mirrors the inside view; -90° puts the image centre (Blender +Y) at three -Z.
+const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 64, 32), new THREE.MeshBasicMaterial({ map: tex('tent/field/sky.webp?v=2', true), side: THREE.BackSide, fog: false, depthWrite: false }));
+sky.scale.x = -1; sky.rotation.y = -Math.PI / 2; sky.renderOrder = -2;
+// horizon haze: the 3D scene is fogged, the dome is not; this band melts the distant hills into the same haze
+const haze = (() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 256, 0, 0);
+  g.addColorStop(0, 'rgba(24,14,11,1)'); g.addColorStop(.6, 'rgba(24,14,11,.9)'); g.addColorStop(.74, 'rgba(24,14,11,.8)'); g.addColorStop(.86, 'rgba(24,14,11,.45)'); g.addColorStop(.96, 'rgba(24,14,11,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(600, 600, 600, 64, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false }));
+  m.renderOrder = -1; return m;
+})();
+field.add(sky, haze);
+const MOON_DIR = new THREE.Vector3(-.5, .38, -.78).normalize();
+{
+  // ground: scorched forest floor, flat play area, rolling out of it
+  const gt = tex('tent/tex/ground.webp'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(90, 90);
+  const geo = new THREE.PlaneGeometry(700, 700, 140, 140); geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), k = Math.min(1, Math.max(0, (Math.hypot(x / 1.4, z + 25) - 60) / 90));
+    p.setY(i, k * k * (5 * Math.sin(x * .03) * Math.cos(z * .025) + 4 * Math.sin(x * .011 + z * .017) + 4));
+  }
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: gt, roughness: 1, color: 0x564c46 }));
+  ground.receiveShadow = true; field.add(ground);
+  field.add(new THREE.HemisphereLight(0x2c3a64, 0x0d0705, 1.1));
+  const moon = new THREE.DirectionalLight(0xa8baff, 1.6);
+  moon.position.copy(MOON_DIR).multiplyScalar(90).add(new THREE.Vector3(0, 0, -22)); moon.target.position.set(0, 0, -22);
+  moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -.0004; moon.shadow.normalBias = .04;
+  Object.assign(moon.shadow.camera, { left: -45, right: 45, top: 40, bottom: -40, near: 10, far: 200 });
+  field.add(moon, moon.target);
+}
+// impostor forest: Cycles renders of Poly Haven pines on camera-facing cards
+const keepClear = (x, z) => (z > -6 && Math.abs(x) < 14) || G.SENSORS.some(s => W(s).distanceTo(new THREE.Vector3(x, 0, z)) < 5);
+{
+  const kinds = [['a', 527 / 1400, 21], ['b', 686 / 1400, 15.3], ['c', 614 / 1400, 18]].map(([k, asp, h]) => {
+    const m = new THREE.MeshBasicMaterial({ map: tex(`tent/field/pine_${k}.webp`, true), alphaTest: .45, side: THREE.DoubleSide });
+    const g = new THREE.PlaneGeometry(h * asp, h); g.translate(0, h / 2 - .1, 0);
+    return { m, g, list: [] };
+  });
+  let tries = 0;
+  while (tries++ < 6000) {
+    const x = (rnd() - .5) * 220, z = 14 - rnd() * 150;
+    if (keepClear(x, z) || (z > -10 && Math.abs(x) < 34) || (z > -16 && Math.abs(x) < 60)) continue;   // keep the camera's foreground open
+    if (z > -44 && z < -4 && Math.abs(x) < 26 && rnd() < .8) continue;     // thin over the play area
+    if (Math.hypot(x / 1.4, z + 25) > 120) continue;
+    kinds[(rnd() * 3) | 0].list.push([x, z, .65 + rnd() * .55]);
+    if (kinds.reduce((a, k) => a + k.list.length, 0) > 900) break;
+  }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), eye = new THREE.Vector3(0, 38, 9);
+  for (const k of kinds) {
+    const im = new THREE.InstancedMesh(k.g, k.m, k.list.length);
+    k.list.forEach(([x, z, s], i) => {
+      // face the camera, tilted back part-way so cards don't read flat from the high game view
+      q.setFromEuler(new THREE.Euler(-.35 * Math.atan2(38, Math.hypot(eye.x - x, eye.z - z)), Math.atan2(eye.x - x, eye.z - z) + (rnd() - .5) * .3, 0, 'YXZ'));
+      im.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s * (rnd() < .5 ? 1 : -1), s, s)));
+      const near = Math.max(0, 1 - Math.abs(z - FIRE_Z) / 30);               // trees by the fire pick up its light
+      const v = .45 + rnd() * .2; im.setColorAt(i, c.setRGB(v + .5 * near, v + .12 * near, v - .05 * near));
+    });
+    field.add(im);
+  }
+}
+// fire line beyond the play area: flames, glow, smoke, embers
+const flames = [], fireLights = [], smokes = [];
+{
+  const ft = tex('tent/tex/flames.webp', true);
+  for (let i = 0; i < 80; i++) {
+    const t = ft.clone(); t.repeat.set(.25, 1); t.offset.set((i % 4) * .25, 0);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: new THREE.Color(2.2, 1.6, 1.2) }));
+    s.center.set(.5, 0); const h = 5 + Math.random() * 11;
+    s.position.set(-100 + i * 2.6 + Math.random() * 2, 0, FIRE_Z - Math.random() * 12); s.scale.set(h * .55, h, 1);
+    s.userData = { h, ph: Math.random() * 9 }; field.add(s); flames.push(s);
+  }
+  const g = document.createElement('canvas'); g.width = g.height = 128;
+  const gc = g.getContext('2d'), rg = gc.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,120,40,.55)'); rg.addColorStop(1, 'rgba(255,80,20,0)'); gc.fillStyle = rg; gc.fillRect(0, 0, 128, 128);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(260, 60), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(g), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  glow.position.set(0, 8, FIRE_Z - 14); field.add(glow);
+  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff7a2a, 420, 70, 1.6); l.position.set(-60 + i * 30, 6, FIRE_Z + 3); field.add(l); fireLights.push(l); }
+  // smoke puffs: soft canvas blobs, rising and widening, lit orange underneath
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128; const sx = sc.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = 34 + Math.random() * 60, y = 34 + Math.random() * 60, r = 14 + Math.random() * 26, gr = sx.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); sx.fillStyle = gr; sx.fillRect(0, 0, 128, 128);
+  }
+  const smokeTex = new THREE.CanvasTexture(sc);
+  for (let i = 0; i < 46; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, depthWrite: false, transparent: true, fog: false, rotation: Math.random() * 6 }));
+    s.userData = { x: -90 + Math.random() * 180, z: FIRE_Z - 4 - Math.random() * 14, k: Math.random(), sp: .03 + Math.random() * .03 };
+    field.add(s); smokes.push(s);
+  }
+}
+const EMB = 700, embGeo = new THREE.BufferGeometry(), embPos = new Float32Array(EMB * 3), embSeed = new Float32Array(EMB);
+for (let i = 0; i < EMB; i++) { embSeed[i] = Math.random(); embPos[i * 3] = (Math.random() - .5) * 180; embPos[i * 3 + 2] = FIRE_Z - Math.random() * 12; }
+embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
+const embers = new THREE.Points(embGeo, new THREE.PointsMaterial({ color: new THREE.Color(4, 1.6, .4), size: .22, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+field.add(embers);
+
+// sensors: the hero's solar sensor post (Blender: tent/field/sensor.glb)
+const SENSOR_S = 1.7;
+const sensors = G.SENSORS.map((s, i) => {
+  const g = new THREE.Group(); g.position.copy(W(s)); g.rotation.y = rnd() * Math.PI * 2;
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0xffa050, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(-.6 * SENSOR_S, .04, 0); g.add(pool);
+  g.userData = { pool, lamp: null, led: null, ph: rnd() * 2 };
+  field.add(g); return g;
+});
+const sensorLight = new THREE.PointLight(0xffa24a, 90, 16, 1.8); field.add(sensorLight);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.95, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 1.2, .4), side: THREE.DoubleSide, transparent: true, fog: false }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = .06; field.add(ring);
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+field.add(beam);
+
+// drones (Blender: tent/field/drone.glb). Groups exist at once; the model drops in when loaded.
+const DRONE_S = 4.6;
+function makeDrone(size = 1) {
+  const g = new THREE.Group();
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(2.4), new THREE.MeshBasicMaterial({ visible: false })); g.add(hit);
+  g.userData = { props: [], led: null, hit, fall: 0, size };
+  field.add(g); return g;
+}
+const drones = Array.from({ length: 6 }, () => makeDrone());
+drones.forEach((d, i) => d.userData.hit.userData.id = i);
+const head = makeDrone(1.4); head.position.copy(W(G.HEAD, HEAD_ALT));
+const halo = new THREE.Mesh(new THREE.TorusGeometry(2.2, .06, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 1.2, .4), fog: false })); halo.rotation.x = Math.PI / 2; halo.position.y = -.6; head.add(halo);
+const hotRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, .05, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 2.5, 2.5), fog: false })); hotRing.rotation.x = Math.PI / 2; field.add(hotRing);
+const setLed = (u, hex) => { if (u.led) { u.led.material.color.set(hex); u.led.material.emissive.set(hex); } };
+
+// scared animals: deer bolting away from the fire, birds fleeing overhead
+const deer = [], birds = [], birdMat = new THREE.MeshBasicMaterial({ color: 0x0b0909 });
+function spawnDeer(d, first) {
+  const side = rnd() < .5 ? -1 : 1, x0 = (rnd() - .5) * 70;
+  d.userData = { ...d.userData, p: new THREE.Vector3(x0, 0, FIRE_Z + 6 + rnd() * 4), v: new THREE.Vector3(side * (2 + rnd() * 4), 0, 8 + rnd() * 4), wait: first ? rnd() * 8 : 1 + rnd() * 6, ph: rnd() * 6 };
+  d.visible = false;
+}
+function spawnBird(b, first) {
+  b.userData = { ...b.userData, p: new THREE.Vector3((rnd() - .5) * 60, 18 + rnd() * 16, FIRE_Z - 5 - rnd() * 20), v: new THREE.Vector3(-4 + rnd() * 3, .6, 11 + rnd() * 4), wait: first ? rnd() * 10 : rnd() * 4, ph: rnd() * 6 };
+  b.visible = false;
+}
+Promise.all([glb('tent/field/drone.glb'), glb('tent/field/sensor.glb'), glb('tent/field/deer.glb'), glb('tent/field/bird.glb')]).then(([dr, se, de, bi]) => {
+  const prep = (o, cast = true) => o.traverse(m => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = true; } });
+  [...drones, head].forEach(g => {
+    const m = dr.clone(true); m.scale.setScalar(DRONE_S * g.userData.size); prep(m); g.add(m);
+    m.traverse(o => {
+      if (/^Prop_/.test(o.name)) g.userData.props.push(o);
+      if (o.name === 'LED_Ring') { o.material = o.material.clone(); o.material.emissiveIntensity = 6; g.userData.led = o; }
+    });
+  });
+  sensors.forEach(g => {
+    const m = se.clone(true); m.scale.setScalar(SENSOR_S); prep(m); g.add(m);
+    m.traverse(o => {
+      if (o.name === 'Sensor_Lamp') { o.material = o.material.clone(); g.userData.lamp = o; }
+      if (o.name === 'Sensor_LED') { o.material = o.material.clone(); g.userData.led = o; }
+    });
+  });
+  for (let i = 0; i < 6; i++) {
+    const d = de.clone(true); d.scale.setScalar(.95 + rnd() * .25); prep(d);
+    d.userData.legs = ['FL', 'FR', 'BL', 'BR'].map(k => [d.getObjectByName(`Leg_${k}_Upper`), d.getObjectByName(`Leg_${k}_Lower`)]);
+    d.userData.body = d.getObjectByName('Deer_Body');
+    spawnDeer(d, true); field.add(d); deer.push(d);
+  }
+  for (let i = 0; i < 22; i++) {
+    const b = bi.clone(true); b.scale.setScalar(2.4 + rnd() * .8);
+    b.userData.wings = [b.getObjectByName('Wing_L'), b.getObjectByName('Wing_R')];
+    b.traverse(o => { if (o.isMesh) o.material = birdMat; });
+    spawnBird(b, true); field.add(b); birds.push(b);
+  }
+});
+function animals(now, dt) {
+  for (const d of deer) {
+    const u = d.userData;
+    if (u.wait > 0) { u.wait -= dt; continue; }
+    d.visible = true; u.p.addScaledVector(u.v, dt); u.ph += dt * 11;
+    d.position.copy(u.p); d.position.y = Math.abs(Math.sin(u.ph)) * .25;
+    d.rotation.y = Math.atan2(-u.v.z, u.v.x); d.rotation.z = Math.sin(u.ph) * .08;
+    u.legs.forEach(([up, lo], i) => {   // bounding gallop: fronts and hinds in alternating pairs
+      const a = u.ph + (i < 2 ? 0 : Math.PI) + (i % 2) * .35;
+      if (up) up.rotation.z = Math.sin(a) * .75; if (lo) lo.rotation.z = Math.max(0, Math.sin(a + 1.2)) * .9;
+    });
+    if (u.p.z > 24 || Math.abs(u.p.x) > 110) spawnDeer(d);
+  }
+  for (const b of birds) {
+    const u = b.userData;
+    if (u.wait > 0) { u.wait -= dt; continue; }
+    b.visible = true; u.p.addScaledVector(u.v, dt); u.ph += dt * 13;
+    b.position.copy(u.p); b.position.y += Math.sin(u.ph * .5) * .4;
+    b.rotation.y = Math.atan2(-u.v.z, u.v.x);
+    const f = Math.sin(u.ph) * .8; if (u.wings[0]) { u.wings[0].rotation.x = f; u.wings[1].rotation.x = -f; }
+    if (u.p.z > 40) spawnBird(b);
+  }
+}
+
+// links, packet, compute ring
+const mkLine = (col, dashed) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), dashed ? new THREE.LineDashedMaterial({ color: col, dashSize: .8, gapSize: .6, fog: false }) : new THREE.LineBasicMaterial({ color: col, fog: false })); l.frustumCulled = false; field.add(l); return l; };
+const lineMain = mkLine(0xffb347), lineBack = mkLine(0x7cc4ff, true);
+// the Fog Head's order: a pulse from the Fog Head to the chosen main and backup before the sensor sends
+const ORDER_S = .9; let orderAt = -1;
+const orderLines = [mkLine(0xffb347), mkLine(0x7cc4ff)];
+const orderDots = [0xffb347, 0x7cc4ff].map(c => { const m = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 8), new THREE.MeshBasicMaterial({ color: c, fog: false })); field.add(m); return m; });
+const ordering = () => game.phase === 'run' && orderAt >= 0 && (performance.now() - orderAt) / 1000 < ORDER_S;
+const packet = new THREE.Mesh(new THREE.SphereGeometry(.55, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff3dc, fog: false })); field.add(packet);
+const cpuRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40, 1, 0, .01), new THREE.MeshBasicMaterial({ color: 0xffb347, side: THREE.DoubleSide, fog: false })); field.add(cpuRing);
+
+// ================= state machine: tent -> zoom -> walk out -> field =================
+let state = 'tent', game = G.newGame();
+const setState = s => { state = s; if (top !== self) parent.postMessage({ state: s }, location.origin); document.body.className = 's-' + s; document.querySelector('.tip').textContent = s === 'zoom' ? 'CLICK THE SCREEN TO LAUNCH' : 'CLICK THE CONSOLE TO PLAY'; };
+let anim = null;   // {from:{pos,q,fov}, to, t, dur, done}
+const pose = () => ({ pos: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov });
+const go = (to, dur, done) => { anim = { from: pose(), to, t: 0, dur, done }; };
+// high strategy angle: drones are read against the dark ground, not against the fire
+const FIELD_VIEW = () => { const pos = new THREE.Vector3(0, 38, 9); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, new THREE.Vector3(0, 0, -29), new THREE.Vector3(0, 1, 0))), fov: 52 }; };
+const DOOR = () => { const pos = b2t(0, 1.9, .95); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, b2t(0, 8, 1.2), new THREE.Vector3(0, 1, 0))), fov: 62 }; };
+const STEP_OUT = () => { const pos = new THREE.Vector3(0, 1.7, -3); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, new THREE.Vector3(0, 4, -40), new THREE.Vector3(0, 1, 0))), fov: 62 }; };
+
+// One world: the forest is always there behind the tent. Walking out only moves the camera;
+// the painted view through the door fades into the live scene while you walk to it. No cuts.
+let bdTarget = 1;
+function launch() {
+  setState('walk'); bdTarget = 0;
+  go({ pos: HOME_POS.clone(), q: HOME_Q.clone(), fov: homeFov() }, .9, () =>
+    go(DOOR(), 1.5, () =>
+      go(STEP_OUT(), 1.3, () => {
+        game = G.newGame(); hudClass('intro'); setState('field');
+        go(FIELD_VIEW(), 2.8);
+      })));
+}
+function backToTent() {
+  setState('walk'); hudClass('intro');
+  go(STEP_OUT(), 2, () => go(DOOR(), 1.3, () => { bdTarget = 1; go({ pos: HOME_POS.clone(), q: HOME_Q.clone(), fov: homeFov() }, 1.5, () => setState('tent')); }));
+}
+$('back').onclick = () => state === 'field' ? backToTent() : (setState('tent'), go({ pos: HOME_POS.clone(), q: HOME_Q.clone(), fov: homeFov() }, 1));
+
+// ================= game input =================
+const hudClass = c => $('hud').className = c;
+$('go').onclick = () => hudClass('');
+$('again').onclick = () => { game = G.newGame(); hudClass(''); };
+if (top === self) { $('story').remove(); $('skip').remove(); } else $('story').onclick = $('skip').onclick = () => parent.postMessage('start-story', location.origin);
+$('next').onclick = () => { if (game.phase === 'run') return G.skip(game); G.next(game); if (game.phase === 'end') showEnd(); };
+function showEnd() {
+  const on = game.results.filter(r => r.onTime).length, same = game.results.filter(r => r.matched).length;
+  $('endH').textContent = `${on} OF ${G.JOBS} ANSWERED ON TIME`;
+  $('endP').innerHTML = `Your picks matched the Fog Head’s rule <b>${same} of ${G.JOBS}</b> times.`;
+  hudClass('end');
+}
+const pickDrone = id => { if (state === 'field' && $('hud').className === '' && G.pick(game, id) && game.phase === 'run') orderAt = performance.now(); };
+$('rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) pickDrone(+r.dataset.id); });
+// hovering a row lights up its drone in the sky, and the other way round
+let hoverRow = -1, hover3d = -1; const hotId = () => hoverRow >= 0 ? hoverRow : hover3d;
+$('rows').addEventListener('pointerover', e => { const r = e.target.closest('.row'); hoverRow = r ? +r.dataset.id : -1; });
+$('rows').addEventListener('pointerleave', () => hoverRow = -1);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') return $('back').click();
+  if (state !== 'field') return;
+  const n = +e.key; if (n >= 1 && n <= 6) pickDrone(n - 1);
+  if (e.key === 'Enter' || e.key === ' ') {
+    const c = $('hud').className;
+    if (c === 'intro') $('go').click(); else if (c === 'end') $('again').click(); else if (game.phase !== 'pick') $('next').click();
+  }
+});
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), look = new THREE.Vector2();
+function cast(e) { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); }
+const onConsole = h => h && (h.object === screenMesh || h.point.distanceTo(SC) < .35);
+addEventListener('pointermove', e => {
+  look.set(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5);
+  cast(e);
+  let pointer = false;
+  if (state === 'tent') pointer = onConsole(ray.intersectObjects([screenMesh, kitMesh].filter(Boolean))[0]);
+  if (state === 'zoom') pointer = ray.intersectObject(screenMesh || new THREE.Object3D()).length > 0;
+  if (state === 'zoom') pointer = true;
+  if (state === 'field') { const h = ray.intersectObjects(drones.map(d => d.userData.hit))[0]; hover3d = h ? h.object.userData.id : -1; pointer = !!h; }
+  renderer.domElement.style.cursor = pointer ? 'pointer' : '';
+});
+renderer.domElement.addEventListener('pointerdown', e => {
+  cast(e);
+  if (state === 'tent' && onConsole(ray.intersectObjects([screenMesh, kitMesh].filter(Boolean))[0])) { setState('zoom'); go(zoomPose(), 1.1); }
+  else if (state === 'zoom' && !anim) launch();   // any click: the whole view is the screen
+  else if (state === 'field') { const h = ray.intersectObjects(drones.map(d => d.userData.hit))[0]; if (h) pickDrone(h.object.userData.id); }
+});
+const fit = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; };
+addEventListener('resize', fit); fit();
+camera.position.copy(HOME_POS); camera.quaternion.copy(HOME_Q);
+
+// ================= per-frame HUD + world sync =================
+const labels = $('labels');
+const lbl = Array.from({ length: 8 }, () => { const d = document.createElement('div'); d.className = 'lbl'; labels.appendChild(d); return d; });
+function place(el, v, html, cls) {
+  const p = v.clone().project(camera);
+  el.style.display = p.z < 1 ? '' : 'none';
+  el.style.left = (p.x * .5 + .5) * innerWidth + 'px'; el.style.top = (-p.y * .5 + .5) * innerHeight + 'px';
+  if (el._h !== html) { el.innerHTML = html; el._h = html; }
+  el.className = 'lbl ' + cls;
+}
+let rowsKey = '';
+function hud(now) {
+  const g = game, ui = $('hud').className;
+  $('job').textContent = g.n; $('jobs').textContent = G.JOBS; $('ontime').textContent = g.results.filter(r => r.onTime).length;
+  $('dl').textContent = g.job.deadline;
+  $('mode').textContent = g.phase === 'pick' ? 'CLOCK PAUSED' : g.phase === 'run' ? 'PLAYBACK 10× SLOWER' : '';
+  $('next').textContent = g.phase === 'run' ? 'SKIP ▶▶' : 'NEXT JOB ▶';
+  const rows = g.drones.map(d => {
+    const r = G.reply(g, d), slow = r > g.job.deadline, low = d.bat < G.COST, role = d.id === g.main ? 'main' : d.id === g.backup ? 'backup' : '';
+    return `<div class="row ${role} ${low ? 'low' : ''} ${d.id === hotId() ? 'hot' : ''}" data-id="${d.id}"><span class="id">D${d.id + 1}<span class="role">${role.toUpperCase()}</span></span>
+      <span class="ms ${slow ? 'slow' : ''}">${r}<span class="sub">${G.parts(g, d).radio} radio + ${G.parts(g, d).cpu} cpu</span></span>
+      <span><div class="bar"><i style="width:${Math.round(d.bat * 100)}%"></i></div><span class="sub">${Math.round(d.bat * 100)}%${low ? ' · TOO LOW' : ''}</span></span></div>`;
+  }).join('');
+  if (rows !== rowsKey) { $('rows').innerHTML = rows; rowsKey = rows; }
+  const b = $('bottom'); b.className = g.phase === 'pick' ? '' : g.phase === 'run' ? 'run' : 'run result';
+  if (g.phase === 'pick') {
+    $('say').textContent = g.main == null ? 'Pick a MAIN drone: fast reply, enough battery' : 'Now pick a BACKUP, in case the main fails';
+    $('sub').innerHTML = (g.job.note ? `<span style="color:var(--red)">${g.job.note}.</span> ` : '') +
+      'Reply = radio time (distance) + compute time (how busy the drone is). A job uses 25% battery; below that a drone dies mid-job. Click a drone in the sky or in the list, or press 1–6.';
+  } else {
+    const p = g.plan, k = Math.min(1, g.t / Math.max(p.total, g.job.deadline)), dl = g.job.deadline / Math.max(p.total, g.job.deadline);
+    $('clock').querySelector('i').style.width = k * 100 + '%';
+    $('clock').querySelector('i').style.background = g.t > g.job.deadline || (p.lost && g.phase === 'result') ? 'var(--red)' : 'var(--amb)';
+    $('clock').querySelector('.dl').style.left = dl * 100 + '%';
+    $('clock').querySelector('.dl span').textContent = `DEADLINE ${g.job.deadline} ms`;
+    $('clock').querySelector('em').textContent = `${Math.round(g.t)} ms`;
+    if (g.phase === 'run') { $('say').textContent = '> ' + (ordering() ? `FOG HEAD SENDS THE ORDERS: D${g.main + 1} MAIN, D${g.backup + 1} BACKUP` : g.log); $('sub').textContent = ''; }
+    else {
+      const r = g.results.at(-1), [hd, what, fog] = G.explain(g);
+      $('say').innerHTML = `<span style="color:${r.onTime ? 'var(--amb)' : 'var(--red)'}">${hd}</span>`;
+      $('sub').innerHTML = `${what}<br><span style="color:var(--amb)">${fog}</span>`;
+    }
+  }
+  // labels: drones, sensor, fog head
+  const playing = ui === '' || ui === 'end';
+  g.drones.forEach((d, i) => {
+    const r = G.reply(g, d), role = d.id === g.main ? 'MAIN' : d.id === g.backup ? 'BACKUP' : '';
+    const failed = g.phase !== 'pick' && g.plan.segs.some(s => s.kind === 'fail' && s.d === d.id && g.t >= s.a);
+    const cls = failed ? 'red' : role === 'BACKUP' ? 'blue' : role ? '' : (r > g.job.deadline || d.bat < G.COST) ? 'dim' : '';
+    place(lbl[i], drones[i].position.clone().add(new THREE.Vector3(0, .9, 0)),
+      failed ? `D${d.id + 1} ✕<small>${g.plan.why === 'LINK' && d.id === g.main ? 'LINK LOST' : 'BATTERY DEAD'}</small>` : `D${d.id + 1}${role ? ' · ' + role : ''}<small>${r} ms · ${Math.round(d.bat * 100)}%</small>`, cls + (i === hotId() ? ' hot' : ''));
+    lbl[i].style.visibility = playing ? '' : 'hidden';
+  });
+  place(lbl[6], W(G.SENSORS[g.job.sensor], 3 * SENSOR_S), `SENSOR S${g.job.sensor + 1}<small>needs an answer in ${g.job.deadline} ms</small>`, 'sensor');
+  place(lbl[7], head.position.clone().add(new THREE.Vector3(0, -1, 0)), 'FOG HEAD<small>your seat</small>', 'below');
+  lbl[6].style.visibility = lbl[7].style.visibility = playing || ui === 'intro' ? '' : 'hidden';
+  declutter();
+}
+
+// Keep tags apart and out from under the HUD panels: slide a tag left of the drone table, then
+// lengthen its stalk until it clears every tag already placed. The sensor tag goes first and never moves.
+function declutter() {
+  const box = id => $(id).offsetParent ? $(id).getBoundingClientRect() : null;
+  const tbl = box('list'), placed = [box('bottom')].filter(Boolean), pad = 6;
+  const hit = r => placed.find(o => r.left < o.right + pad && r.right > o.left - pad && r.top < o.bottom + pad && r.bottom > o.top - pad);
+  const order = [6, 7, ...[0, 1, 2, 3, 4, 5].sort((a, b) => parseFloat(lbl[b].style.top) - parseFloat(lbl[a].style.top))];
+  for (const i of order) {
+    const el = lbl[i];
+    if (el.style.display === 'none' || el.style.visibility === 'hidden') continue;
+    const w = el.offsetWidth, h = el.offsetHeight, ax = parseFloat(el.style.left), ay = parseFloat(el.style.top), down = el.classList.contains('below');
+    let dx = tbl && ay - 34 - h < tbl.bottom && ax + w / 2 > tbl.left - pad ? tbl.left - pad - (ax + w / 2) : 0;
+    let lift = 0, r, o;
+    for (let n = 0; n < 8; n++) {
+      const top = down ? ay + 34 + lift : ay - 34 - lift - h;
+      r = { left: ax - w / 2 + dx, right: ax + w / 2 + dx, top, bottom: top + h };
+      if (i === 6 || !(o = hit(r))) break;
+      lift += down ? o.bottom + pad - r.top + 1 : r.bottom - (o.top - pad) + 1;
+    }
+    placed.push(r);
+    el._lift = (el._lift ?? lift) + (lift - (el._lift ?? lift)) * .25;   // ease so tags don't jump while drones bob
+    el.style.setProperty('--dx', dx + 'px'); el.style.setProperty('--lift', el._lift + 'px');
+  }
+}
+
+function syncWorld(now, dt) {
+  const g = game, sPos = W(G.SENSORS[g.job.sensor]);
+  sensors.forEach((s, i) => {   // lamps glow warm; the sensor asking for an answer flashes
+    const u = s.userData, on = i === g.job.sensor, f = on ? (g.phase === 'pick' ? .6 + .4 * Math.abs(Math.sin(now / 160)) : 1) : .35;
+    if (u.lamp) u.lamp.material.emissiveIntensity = (on ? 40 : 10) * f;
+    if (u.led) u.led.material.emissiveIntensity = ((now / 1000 + u.ph) % 1.8 < .15) ? 14 : .4;
+    u.pool.visible = on; u.pool.material.opacity = .22 * f;
+  });
+  sensorLight.position.copy(sPos).add(new THREE.Vector3(0, 3.3, 0)); sensorLight.intensity = g.phase === 'pick' ? 60 + 50 * Math.abs(Math.sin(now / 160)) : 90;
+  const hid = hotId(); hotRing.visible = hid >= 0 && $('hud').className === '';
+  if (hotRing.visible) { hotRing.position.copy(drones[hid].position).add(new THREE.Vector3(0, -.5, 0)); hotRing.scale.setScalar(1 + .08 * Math.sin(now / 120)); }
+  ring.position.x = sPos.x; ring.position.z = sPos.z; ring.scale.setScalar(g.phase === 'pick' ? 1 + .15 * Math.sin(now / 180) : 1);
+  beam.position.set(sPos.x, 4, sPos.z); beam.scale.set(1, 8, 1);
+  const failedIds = g.phase !== 'pick' ? g.plan.segs.filter(s => s.kind === 'fail' && g.t >= s.a).map(s => s.d) : [];
+  g.drones.forEach((d, i) => {
+    const o = drones[i], u = o.userData, target = W([d.x, d.y], ALT);
+    const failed = failedIds.includes(i), dropping = failed && g.plan.why === 'BATTERY' || failed && i === g.backup;
+    u.fall = dropping ? Math.min(1, u.fall + dt * .8) : g.phase === 'pick' ? 0 : u.fall;
+    target.y = ALT - u.fall * (ALT - 1.2) + Math.sin(now / 600 + i) * .25;
+    o.position.lerp(target, Math.min(1, dt * 2.5));
+    o.rotation.z = u.fall * .9;
+    u.props.forEach(p => p.rotation.y += dt * (u.fall >= 1 ? 0 : 40));
+    setLed(u, failed ? (now / 150 | 0) % 2 ? 0xff5a3c : 0x330000 : i === g.main ? 0xffb347 : i === g.backup ? 0x7cc4ff : 0x5a4630);
+  });
+  head.position.y = HEAD_ALT + Math.sin(now / 700) * .3; head.userData.props.forEach(p => p.rotation.y += dt * 40); halo.rotation.z += dt;
+  // links
+  for (const [line, id] of [[lineMain, g.main], [lineBack, g.backup]]) {
+    line.visible = id != null;
+    if (id != null) { line.geometry.setFromPoints([W(G.SENSORS[g.job.sensor], 1.3), drones[id].position]); line.computeLineDistances(); }
+  }
+  // order pulse: Fog Head -> main and backup
+  const ok = ordering(), k = ok ? (now - orderAt) / 1000 / ORDER_S : 0;
+  [g.main, g.backup].forEach((id, j) => {
+    orderLines[j].visible = orderDots[j].visible = ok;
+    if (!ok) return;
+    orderLines[j].geometry.setFromPoints([head.position, drones[id].position]);
+    orderDots[j].position.lerpVectors(head.position, drones[id].position, Math.min(1, k * 1.25));
+    orderDots[j].scale.setScalar(k * 1.25 >= 1 ? 1 + 2 * (k * 1.25 - 1) * 4 : 1);   // pops on arrival
+  });
+  // packet + compute ring
+  packet.visible = cpuRing.visible = false;
+  if (g.phase === 'run') {
+    const s = g.plan.segs.find(q => g.t >= q.a && g.t < q.b);
+    if (s && (s.kind === 'up' || s.kind === 'down')) {
+      const k = (g.t - s.a) / (s.b - s.a), a = W(G.SENSORS[g.job.sensor], 1.3), b = drones[s.d].position;
+      packet.position.lerpVectors(s.kind === 'up' ? a : b, s.kind === 'up' ? b : a, k);
+      packet.material.color.set(s.kind === 'up' ? 0xfff3dc : 0xffb347); packet.visible = true;
+    } else if (s && s.kind === 'cpu') {
+      const k = (g.t - s.a) / (s.b - s.a);
+      cpuRing.geometry.dispose(); cpuRing.geometry = new THREE.RingGeometry(2.6, 3, 40, 1, Math.PI / 2, -Math.max(.01, k * Math.PI * 2));
+      cpuRing.position.copy(drones[s.d].position); cpuRing.quaternion.copy(camera.quaternion); cpuRing.visible = true;
+    }
+  }
+  // fire flicker
+  flames.forEach((f, i) => { const k = 1 + .12 * Math.sin(now * .006 + f.userData.ph) + .06 * Math.sin(now * .017 + i); f.scale.set(f.userData.h * .55 * (2 - k), f.userData.h * k, 1); });
+  fireLights.forEach((l, i) => l.intensity = 420 * (1 + .25 * Math.sin(now * .009 + i * 2) * Math.sin(now * .0041 + i)));
+  smokes.forEach(s => {
+    const u = s.userData; u.k = (u.k + dt * u.sp) % 1; const k = u.k;
+    s.position.set(u.x + k * k * 14, 4 + k * 46, u.z - k * 6); s.scale.setScalar(8 + k * 34);
+    s.material.opacity = Math.sin(k * Math.PI) * .3;
+    s.material.color.setRGB(.07 + (1 - k) ** 4 * .3, .055 + (1 - k) ** 4 * .1, .05);
+  });
+  const ep = embers.geometry.attributes.position;
+  for (let i = 0; i < EMB; i++) {
+    const t = (now / 1000 * (.12 + embSeed[i] * .1) + embSeed[i]) % 1;
+    ep.array[i * 3 + 1] = t * 34; ep.array[i * 3] += Math.sin(now / 700 + i) * dt * .8 + dt * 1.2;
+    if (ep.array[i * 3] > 95) ep.array[i * 3] = -95;
+  }
+  ep.needsUpdate = true;
+  animals(now, dt);
+}
+
+const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+const swayQ = new THREE.Quaternion(), e3 = new THREE.Euler();
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (anim) {
+    anim.t = Math.min(1, anim.t + dt / anim.dur); const k = ease(anim.t);
+    camera.position.lerpVectors(anim.from.pos, anim.to.pos, k);
+    camera.quaternion.slerpQuaternions(anim.from.q, anim.to.q, k);
+    camera.fov = THREE.MathUtils.lerp(anim.from.fov, anim.to.fov, k);
+    if (anim.t >= 1) { const d = anim.done; anim = null; d && d(); }
+  } else if (state === 'tent') {
+    e3.set(-look.y * .05, -look.x * .08, 0, 'YXZ');
+    camera.quaternion.copy(HOME_Q).multiply(swayQ.setFromEuler(e3)); camera.fov = homeFov();
+  } else if (state === 'field') {
+    const v = FIELD_VIEW(); e3.set(-look.y * .02, -look.x * .04, 0, 'YXZ');
+    camera.quaternion.copy(v.q).multiply(swayQ.setFromEuler(e3));
+  }
+  camera.updateProjectionMatrix();
+
+  if (tent.visible) {
+    const f = 1 + .045 * Math.sin(now * .011) * Math.sin(now * .0037 + 1) + .02 * Math.sin(now * .031);
+    for (const m of baked) m.color.setScalar(f);
+    drawLaunch(now);
+  }
+  const bdm = tent.userData.bd && tent.userData.bd.material;
+  if (bdm) { bdm.opacity += (bdTarget - bdm.opacity) * Math.min(1, dt * 1.6); tent.userData.bd.visible = bdm.opacity > .01; }
+  if (state === 'field') {
+    if ($('hud').className === '' && !ordering()) G.step(game, dt);
+    if (game.phase === 'end' && $('hud').className !== 'end') showEnd();
+    hud(now);
+  }
+  sky.position.copy(camera.position); haze.position.copy(camera.position); syncWorld(now, dt);
+  grade.uniforms.t.value = now % 1000; composer.render();
+});
+</script>
+</body>
+</html>
