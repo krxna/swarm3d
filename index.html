@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en" data-theme="light" data-ui="a">
 <meta charset="utf-8">
-<title>Fog Swarm · How drones share computing tasks</title>
+<title>Fog Swarm · How drones share computing tasks · Krishna Suryawanshi</title>
+<meta name="author" content="Krishna Suryawanshi">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -42,7 +43,7 @@ button.link{border:0;padding:0;min-height:0;font:inherit;text-decoration:underli
 #kick{margin:0 0 4px;font:500 11.5px var(--mono);letter-spacing:0;text-transform:uppercase;color:var(--go)}
 h1{font:var(--dw) clamp(24px,2vw,29px)/1.1 var(--disp);font-stretch:var(--ds);letter-spacing:var(--dt);margin:0 0 10px}
 #bb{margin:0 0 14px;color:var(--soft)}
-#bc{margin:0 0 12px;font-weight:500;font-size:14.5px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--go) 7%,transparent);border-left:3px solid var(--go)}
+#bc{margin:0 0 12px;font-weight:500;font-size:14.5px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--go) 7%,transparent)}
 #bfig:empty{display:none}
 #bfig{position:absolute;z-index:2;right:calc(5vw + 12px);top:126px;width:min(410px,calc(100% - 32px));max-height:calc(100% - 80px - 118px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--lift)}
 #bfig:has(.pan){padding:0;border:0;background:none}
@@ -294,6 +295,7 @@ body.overlay .navwrap{filter:blur(6px);opacity:.35}
 .neon{position:absolute;z-index:2;left:0;right:0;bottom:15%;text-align:center;pointer-events:none;font:600 clamp(56px,9vw,150px)/1 var(--g);letter-spacing:-.04em;color:transparent;
   -webkit-text-stroke:1.4px rgba(255,238,222,.92);text-shadow:0 0 14px rgba(255,150,90,.55),0 0 40px rgba(255,110,50,.3);animation:buzz 6s steps(1) infinite}
 .neon i{font-style:normal;-webkit-text-stroke-color:#ff6a3a}
+.neon .by{display:block;margin-top:14px;font:600 12px var(--gm);letter-spacing:.2em;color:rgba(246,246,244,.75);-webkit-text-stroke:0;text-shadow:none}
 @keyframes buzz{0%,100%{opacity:1}61%{opacity:.55}62%{opacity:1}64%{opacity:.7}65%{opacity:1}}
 .hint{background:none;border:0;padding:0;cursor:pointer;position:absolute;z-index:2;left:50%;bottom:28px;transform:translateX(-50%);font:600 10px var(--gm);letter-spacing:0;color:rgba(246,246,244,.55);text-decoration:none}
 .hint::after{content:"";display:block;width:1px;height:26px;margin:10px auto 0;background:linear-gradient(rgba(246,246,244,.6),transparent);animation:drop 1.8s ease-in-out infinite}
@@ -426,7 +428,7 @@ html[data-ui]{--edge:#cdbf9f;--edge2:#b9a888;--slab:linear-gradient(#2a2a2b,#141
     <span>SENSORS NEED ANSWERS IN 150–550 MS /// ONE DRONE COORDINATES THE SWARM /// EVERY TASK GETS A PRIMARY AND A BACKUP ///</span>
     <span>SENSORS NEED ANSWERS IN 150–550 MS /// ONE DRONE COORDINATES THE SWARM /// EVERY TASK GETS A PRIMARY AND A BACKUP ///</span>
   </div></div></div>
-  <div class="neon" aria-hidden="true">fogswarm<i>.</i></div>
+  <div class="neon"><span aria-hidden="true">fogswarm<i>.</i></span><span class="by">By Krishna Suryawanshi</span></div>
   <button class="hint" id="scrollHint">SCROLL</button>
 </section>
 
