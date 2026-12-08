@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>UAV Fog Swarm 3D</title>
+<title>How a UAV Fog Swarm Works in 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;62..125,800&display=swap" rel="stylesheet">
@@ -140,11 +140,11 @@ html.film #top,html.film .ctl button,html.film #deeper{visibility:hidden}
 
 <div id="app" data-view="story">
   <header id="top">
-    <span class="name">How a drone swarm shares out work</span>
-    <button id="toStory">&larr; Back to the story</button>
-    <button id="toIndex">All concepts</button>
+    <span class="name">How drones share the computing</span>
+    <button id="toStory">&larr; Back to the walkthrough</button>
+    <button id="toIndex">See all concepts</button>
   </header>
-  <canvas id="c" aria-label="3D diorama of the drone swarm"></canvas>
+  <canvas id="c" aria-label="A 3D model of the drone swarm"></canvas>
   <div id="vig"></div>
 
   <section id="placard" aria-live="polite">
@@ -154,15 +154,15 @@ html.film #top,html.film .ctl button,html.film #deeper{visibility:hidden}
     <div id="bfig"></div>
     <button id="deeper"></button>
     <p id="stepname"></p>
-    <nav id="prog" aria-label="Story steps"></nav>
+    <nav id="prog" aria-label="Steps in the walkthrough"></nav>
     <div class="ctl">
-      <button id="prev" aria-label="Previous step">&larr;</button>
-      <button id="pause" aria-pressed="false">Pause</button>
-      <button id="next" aria-label="Next step">&rarr;</button>
+      <button id="prev" aria-label="Go back a step">&larr;</button>
+      <button id="pause" aria-pressed="false">Pause story</button>
+      <button id="next" aria-label="Go forward a step">&rarr;</button>
     </div>
   </section>
 
-  <p id="note">The forest-fire setting and the timing are illustrative. Every number is from the paper.</p>
+  <p id="note">The forest-fire scene and its timing are for illustration. The research numbers all come from the paper.</p>
   <aside id="concept">
     <div id="chips"></div>
     <h1 id="title"></h1>
@@ -171,33 +171,33 @@ html.film #top,html.film .ctl button,html.film #deeper{visibility:hidden}
     <div id="controls"></div>
     <div id="readout" aria-live="polite"></div>
     <details id="details">
-      <summary>Technical detail, equations and sources</summary>
+      <summary>How it works, with equations and sources</summary>
       <p id="why"></p>
       <p id="tech"></p>
       <p id="eq"></p>
-      <h2>What the 3D model shows</h2>
+      <h2>What to look for in 3D</h2>
       <ul id="see"></ul>
-      <h2>Read more</h2>
+      <h2>Where to read more</h2>
       <ul id="links"></ul>
     </details>
     <div class="foot">
-      <button id="cprev">&larr; Previous</button>
-      <button id="cnext" class="go">Next &rarr;</button>
+      <button id="cprev">&larr; Go back</button>
+      <button id="cnext" class="go">Keep going &rarr;</button>
     </div>
   </aside>
 
   <div id="end" hidden>
     <div>
-      <h1>One drone holds the radio, rarely hands it over, and every job gets a free spare.</h1>
-      <p>That is the whole paper in one line. Each part has its own interactive model if you want the details.</p>
-      <button id="explore" class="go">Explore the concepts</button>
-      <button id="again">Watch again</button>
+      <h1>One drone holds the radio and rarely passes it on. Every job gets a backup at no extra cost.</h1>
+      <p>That's the paper in a nutshell. You can try each part for yourself in its own interactive model.</p>
+      <button id="explore" class="go">Try the models</button>
+      <button id="again">Replay the story</button>
     </div>
   </div>
 </div>
 
 <div id="index" hidden>
-  <header><h2>Every concept, by story step</h2><button id="closeIndex">Close</button></header>
+  <header><h2>Find a concept in the story</h2><button id="closeIndex">Close list</button></header>
   <div id="ilist"></div>
 </div>
 

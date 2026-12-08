@@ -3,13 +3,13 @@
 const {V, clamp, gauss, rnd} = H;
 const BEN = [true, true, true, false, false, true];
 CH.push({
-  id: 'live', group: 'All together', short: 'Live swarm', title: 'The whole system, live',
-  simple: 'All the pieces at once: 20 drones over 4 busy areas elect a radio holder every second, and every new job is sent to a main drone with a backup. Fail the radio holder and watch the swarm recover.',
+  id: 'live', group: 'Putting it together', short: 'Try the swarm', title: 'See the whole swarm at work',
+  simple: 'Watch 20 drones over 4 busy areas check who should hold the radio every second. Each new job goes to a main drone with a backup. Simulate a failure of the radio holder and see how the swarm recovers.',
   analogy: null,
-  why: 'This is how the pieces from every earlier chapter fit together in the real system.',
-  tech: 'Stage 1 runs each period: noisy measurement \u2192 per-node Kalman \u2192 MEREC weights (Kalman-smoothed) \u2192 KL gate (\u03b8 = 0.05) \u2192 fixed-bound SPOTIS \u2192 margin hysteresis. Stage 2 uses a weighted stand-in for the trained attention-PPO policy (which runs in Python, neural.py), with admission, a control message to the head, and cold-backup failover.',
+  why: 'You can see how the pieces from the earlier chapters work together in the full system.',
+  tech: 'Each period, Stage 1 takes noisy readings, filters them with Kalman per node and smooths the MEREC weights with Kalman too. Then come the KL gate (θ = 0.05), fixed-bound SPOTIS and margin hysteresis. For Stage 2, the demo uses a weighted stand-in for the trained attention-PPO policy that runs in Python (neural.py). It still screens candidates, messages the head and uses cold-backup failover.',
   eq: null,
-  see: ['Orange-red drone with a beacon = the radio holder (head). Dark = Tier 1, blue = Tier 2, grey = failed.', 'Brown rings are IoT hotspots that drift slowly; the swarm follows them.', 'Small brown dots fly to the radio holder (control message), orange-red packets carry the job to the chosen drone.'],
+  see: ['The orange-red drone with the beacon holds the radio (the head). Tier 1 is dark, Tier 2 is blue and failed drones go grey.', 'The brown rings mark IoT hotspots. They drift slowly and the swarm follows.', 'Little brown dots carry control messages to the radio holder. Orange-red packets take the job to the drone that was picked.'],
   links: [],
   cam: [170, 150, 200], target: [0, 0, 0], dur: 24,
   build({scene: S, ui, out}) {
@@ -63,7 +63,7 @@ CH.push({
       const head = S1.head == null ? null : nodes[S1.head], unsafe = !head || head.failed || head.soc < 0.3;
       S1.kl = S1.prev ? S1.w.reduce((a, v, i) => a + v * Math.log((v + 1e-9) / (S1.prev[i] + 1e-9)), 0) : Infinity;
       S1.open = !S1.prev || S1.kl > 0.05 || unsafe;
-      S1.reason = !S1.prev ? 'first period' : unsafe ? 'radio holder unsafe' : S1.open ? 'weights shifted' : '';
+      S1.reason = !S1.prev ? 'first check' : unsafe ? 'holder unsafe' : S1.open ? 'weights changed enough' : '';
       S1.prev = S1.w.slice();
       if (!S1.open) { S1.shut++; return; }
       const sc = alive.map(n => ({id: n.id, s: n.xh.reduce((a, v, j) => a + S1.w[j] * Math.abs(v - (BEN[j] ? 1 : 0)), 0)})).sort((a, b) => a.s - b.s);
@@ -86,10 +86,10 @@ CH.push({
       if (head) flights.push({from: dev.clone(), to: head, t: 0, dur: 0.6, ctrl: true});
       flights.push({from: dev, to: pass[0], backup, task, t: head ? -0.6 : 0, dur: 1.4});
     };
-    ui([{type: 'button', label: 'Send a job', primary: true, on: sendTask},
-        {type: 'button', label: 'Send 10', on: () => { for (let i = 0; i < 10; i++) setTimeout(sendTask, i * 150); }},
-        {type: 'button', label: 'Fail the radio holder', on: () => { if (S1.head == null) return; nodes[S1.head].failed = true; nodes[S1.head].xh = null; stage1(); }},
-        {type: 'button', label: 'Repair all', on: () => nodes.forEach(n => { n.failed = false; n.d.rotation.z = 0; n.soc = Math.max(n.soc, 0.6); })}]);
+    ui([{type: 'button', label: 'Send one job', primary: true, on: sendTask},
+        {type: 'button', label: 'Send 10 jobs', on: () => { for (let i = 0; i < 10; i++) setTimeout(sendTask, i * 150); }},
+        {type: 'button', label: 'Fail the lead drone', on: () => { if (S1.head == null) return; nodes[S1.head].failed = true; nodes[S1.head].xh = null; stage1(); }},
+        {type: 'button', label: 'Repair all drones', on: () => nodes.forEach(n => { n.failed = false; n.d.rotation.z = 0; n.soc = Math.max(n.soc, 0.6); })}]);
     const pktG = new THREE.SphereGeometry(1.1, 12, 8), ctlG = new THREE.SphereGeometry(0.6, 8, 6), pktM = H.basic(P.mag), ctlM = H.basic(P.brown);
     let simT = 0, nextP = 0, nextAuto = 2;
     stage1();
@@ -115,7 +115,7 @@ CH.push({
       }
       const hd = S1.head != null && !nodes[S1.head].failed ? nodes[S1.head] : null;
       beacon.visible = halo.visible = headLbl.visible = !!hd;
-      if (hd) { halo.position.copy(hd.pos); beacon.position.set(hd.pos.x, hd.pos.y / 2, hd.pos.z); beacon.scale.y = hd.pos.y; headLbl.set('Radio: U' + (hd.id + 1)); headLbl.position.copy(hd.pos).add(V(0, 8, 0)); }
+      if (hd) { halo.position.copy(hd.pos); beacon.position.set(hd.pos.x, hd.pos.y / 2, hd.pos.z); beacon.scale.y = hd.pos.y; headLbl.set('Radio holder · U' + (hd.id + 1)); headLbl.position.copy(hd.pos).add(V(0, 8, 0)); }
       hotspots.forEach((h, i) => { hs[i].g.position.set(h.x, 0, h.z); const p = (simT * 0.4 + i * 0.25) % 1; hs[i].pulse.scale.setScalar(1 + p * 0.6); hs[i].pulse.material.opacity = 0.5 * (1 - p); });
       for (let i = flights.length - 1; i >= 0; i--) {
         const f = flights[i]; f.t += dt;
@@ -131,7 +131,7 @@ CH.push({
         }
       }
       const shutPct = S1.period > 1 ? S1.shut / (S1.period - 1) * 100 : 0;
-      out(`Radio holder <b>${hd ? 'U' + (hd.id + 1) : '\u2014'}</b> \u00b7 KL gate ${S1.open ? '<b>open</b> (' + S1.reason + ')' : 'shut'} \u00b7 shut ${shutPct.toFixed(0)}% of ${S1.period} periods<br>Jobs done <b>${S2.done}</b> \u00b7 backup takeovers <b>${S2.fail}</b> \u00b7 rejected ${S2.rej}`);
+      out(`On the radio <b>${hd ? 'U' + (hd.id + 1) : '\u2014'}</b> \u00b7 KL gate ${S1.open ? '<b>open</b> (' + S1.reason + ')' : 'closed'} \u00b7 closed for ${shutPct.toFixed(0)}% of ${S1.period} checks<br>Jobs finished <b>${S2.done}</b> \u00b7 jobs sent to backup <b>${S2.fail}</b> \u00b7 jobs turned away ${S2.rej}`);
     };
   },
 });
