@@ -116,9 +116,10 @@ const nearest = (W, p, skip = []) => W.drones.filter(d => !d.failed && !d.grey &
 BEATS.push({
   id: 'problem', short: 'Why use drones?',
   head: 'Drones can be the computer when the ground network can’t.',
-  body: 'Health sensors need answers within 150 to 550 ms. Drones overhead can do the work right there. But someone has to coordinate, and every job needs a drone to run it.',
-  clever: 'That’s two linked choices: which drone leads (the Fog Head) and which drones run each task. Earlier methods each solved part of it. This framework handles both.',
-  deeper: {label: 'See what the drones do \u2192', ids: ['fog', 'tiers', 'channel', 'workload']},
+  body: 'Health sensors need answers within 150 to 550 ms. A faraway data centre is too slow (watch the long trip up and back), so drones overhead do the work right there.',
+  clever: 'That leaves two choices, made again and again. <b>Stage 1:</b> which drone coordinates (the Fog Head, the one with the flag). Pick carelessly and the flag keeps hopping, and every switch costs time. <b>Stage 2:</b> which drones run each task. Earlier methods solved one or the other; this framework does both.',
+  path: ['fog'],
+  deeper: {label: 'Why nearby is faster \u2192', ids: ['fog', 'channel', 'tiers', 'workload']},
   img: 'img/beat1.webp', dur: 18, key: 11,
   cam: path([[0, orbit(OV, OVD, AZ - 0.12), OV], [18, orbit(OV, OVD - 30, AZ + 0.08), OV]]),
   build({scene: S}) {
@@ -139,80 +140,140 @@ BEATS.push({
 });
 
 // ---------------- 2. Stage 1 ----------------
+// The overview runs one real election on five candidate drones and prints every intermediate number in the panel.
+// Readings are illustrative (normalised 0..1); MEREC, KL and SPOTIS are computed from them as in the paper.
+const COLS = [['Battery', 1], ['Memory', 1], ['Reliab.', 1], ['Delay', 0], ['Load', 0], ['Flight', 1]]; // 1 = higher is better
+const CAND = [[4, 'U5', [0.72, 0.60, 0.93, 0.30, 0.35, 0.62]], [1, 'U2', [0.85, 0.40, 0.90, 0.45, 0.20, 0.75]],
+  [7, 'U8', [0.80, 0.75, 0.95, 0.22, 0.30, 0.70]], [9, 'U10', [0.35, 0.80, 0.85, 0.35, 0.55, 0.30]], [11, 'U12', [0.60, 0.30, 0.70, 0.60, 0.70, 0.50]]];
+const merecW = X => {
+  const e = 1e-3, nrm = X.map(r => r.map((v, j) => { const c = X.map(q => q[j]); return COLS[j][1] ? (Math.min(...c) + e) / (v + e) : (v + e) / (Math.max(...c) + e); }));
+  const Sf = r => Math.log(1 + r.reduce((a, v) => a + Math.abs(Math.log(v)), 0) / 6);
+  const E = COLS.map((_, j) => nrm.reduce((a, r) => a + Math.abs(Sf(r.filter((_, k) => k !== j)) - Sf(r)), 0)), t = E.reduce((a, b) => a + b);
+  return E.map(x => x / t);
+};
+const spotis = (x, w) => x.reduce((a, v, j) => a + w[j] * Math.abs(v - COLS[j][1]), 0);
+const bar = (v, raw) => `<td><i class="mb" style="--v:${v.toFixed(2)}">${raw == null ? '' : `<u style="--r:${raw.toFixed(2)}"></u>`}</i></td>`;
 BEATS.push({
   id: 'stage-1', short: 'Stage 1 · Fog Head',
-  head: 'The swarm picks one drone to run the show, and only changes it when it’s worth it.',
-  body: 'Every 100 ms each drone reports six readings. Five quick steps turn those noisy numbers into one steady choice: the Fog Head.',
-  clever: 'At 80 drones the whole thing takes 0.087 ms per period, under 0.1% of the budget and 29× cheaper than FU-Serve.',
-  deeper: {label: 'See how it picks \u2192', ids: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover']},
-  method: 'Hybrid MCDM \u00b7 every 100 ms',
+  head: 'Stage 1: the swarm elects one drone to coordinate, the Fog Head.',
+  body: 'Every 100 ms each drone reports six readings. Six steps turn those noisy numbers into one steady choice. The panel on the right shows the numbers at every step.',
+  clever: '',
+  method: 'Hybrid MCDM · every 100 ms',
   steps: [
-    {at: 0, name: 'Filter', chip: 'Kalman', id: 'kalman', note: 'Smooth each jumpy reading so one spike can\u2019t swing the vote.'},
-    {at: 3, name: 'Weight', chip: 'MEREC', id: 'merec', note: 'Work out which readings matter most right now.'},
-    {at: 6, name: 'Gate', chip: 'KL > 0.05', id: 'kl', note: 'Only re-rank if the weights really moved.'},
-    {at: 9, name: 'Rank', chip: 'SPOTIS', id: 'spotis', note: 'Score each drone by its distance to an ideal one.'},
-    {at: 12, name: 'Hand over', chip: 'G > C', id: 'handover', note: 'Switch only if the gain beats setup and sync cost.'},
+    {at: 0, name: 'Report', chip: '6 readings', id: 'criteria', note: 'Each drone sends battery, free memory, reliability, delay, workload and flight time left.'},
+    {at: 3, name: 'Filter', chip: 'Kalman', id: 'kalman', note: 'Smooth each jumpy reading so one spike can’t swing the vote.'},
+    {at: 6, name: 'Weight', chip: 'MEREC', id: 'merec', note: 'Work out which readings matter most right now.'},
+    {at: 9, name: 'Gate', chip: 'KL > 0.05', id: 'kl', note: 'Only re-rank if the weights really moved since last time.'},
+    {at: 12, name: 'Rank', chip: 'SPOTIS', id: 'spotis', note: 'Score each drone by its distance to a perfect one. Lowest wins.'},
+    {at: 15, name: 'Hand over', chip: 'Gain > cost', id: 'handover', note: 'Switch only if the gain beats the cost of setting up and syncing.'},
   ],
-  img: 'img/beat2.webp', dur: 18, key: 9,
-  cam: path([[0, orbit(OV, OVD), OV], [3.5, orbit([-62, 20, -38], FD), [-62, 20, -38]], [18, orbit([-62, 20, -38], FD - 20, AZ + 0.15), [-62, 20, -38]]]),
+  path: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover'],
+  deeper: {label: 'Walk through each step →', ids: ['criteria', 'kalman', 'merec', 'kl', 'spotis', 'handover', 'energy', 'reliability', 'workload']},
+  img: 'img/beat2.webp', dur: 19, key: 13,
+  cam: path([[0, orbit(OV, OVD), OV], [19, orbit(OV, OVD - 50, AZ + 0.15), OV]]),
   build({scene: S, fig}) {
     const W = world(S), P = H.pal;
     W.setRadio(4);
-    let next = 0.6, checks = 0, ranks = 0;
-    const show = () => fig(`<div class="tallies"><span class="tally"><b>${checks}</b>checks</span><span class="tally"><b>${ranks}</b>re-rank${ranks === 1 ? '' : 's'}</span><span class="tally"><b>0</b>handovers</span></div><small>Slowed down to one check every 0.35 s. The paper runs one every 100 ms.</small>`);
-    show();
+    const X = CAND.map(c => c[2]), w = merecW(X), wPrev = [0.30, 0.12, 0.10, 0.20, 0.14, 0.14];
+    const kl = w.reduce((a, v, j) => a + v * Math.log(v / wPrev[j]), 0);
+    const sc = CAND.map((c, k) => spotis(X[k], w)), order = sc.map((_, k) => k).sort((a, b) => sc[a] - sc[b]);
+    const best = order[0], cur = 0; // CAND[0] is the current Fog Head
+    let raw = X.map(r => r.slice()), next = 0, phase = -1, tagged = 0;
+    const draw = t => {
+      const ph = t < 3 ? 0 : t < 6 ? 1 : t < 9 ? 2 : t < 12 ? 3 : t < 15 ? 4 : 5;
+      const rows = (ph >= 4 ? order : CAND.map((_, k) => k)).map(k => {
+        const [, n] = CAND[k], cells = COLS.map((_, j) => ph === 0 ? bar(raw[k][j]) : bar(X[k][j], ph === 1 ? raw[k][j] : null)).join('');
+        const tag = k === cur ? '<em class="hd">Head</em>' : '';
+        return `<tr class="${ph >= 4 && k === best ? 'win' : ''}"><th>${n}${tag}</th>${cells}<td class="sc">${ph >= 4 ? sc[k].toFixed(3) : ''}</td></tr>`;
+      }).join('');
+      const wrow = ph >= 2 ? `<tr class="w"><th>weight</th>${w.map(v => `<td>${Math.round(v * 100)}%</td>`).join('')}<td></td></tr>` : '';
+      const say = [
+        'Each drone reports six readings. Watch them jump around from one report to the next.',
+        'Kalman filter: the bar is the smoothed value, the tick is the latest raw reading. One spike barely moves the bar.',
+        `MEREC: drop one reading at a time and see how much the scores change. ${COLS[w.indexOf(Math.max(...w))][0]} matters most right now (${Math.round(Math.max(...w) * 100)}%).`,
+        `KL gate: the weights moved by ${kl.toFixed(3)} since the last ranking. That’s ${kl > 0.05 ? 'over 0.05, so the gate opens and the drones get re-ranked.' : 'under 0.05, so the ranking is kept.'}`,
+        `SPOTIS: each score is the weighted distance from a perfect drone. Lowest wins: <b>${CAND[best][1]}</b> (${sc[best].toFixed(3)}).`,
+        best === cur ? `${CAND[cur][1]} is already the Fog Head, so nothing changes.` : `${CAND[best][1]} now beats head ${CAND[cur][1]} (${sc[best].toFixed(3)} vs ${sc[cur].toFixed(3)}). Gain: ${CAND[best][1]} would answer the swarm about 1.8 ms faster. Cost: about 3.2 ms to set up and sync state to the 11 other drones. 1.8 < 3.2, so <b>${CAND[cur][1]} stays Fog Head</b>.`,
+      ][ph];
+      fig(`<div class="pan"><div class="pan-h"><span>The election, step ${ph + 1} of 6</span><span>${ph === 0 ? 'raw' : ph === 1 ? 'smoothed' : 'smoothed + weighted'}</span></div><table><tr><th></th>${COLS.map(([c, b]) => `<td class="ch">${c}<b>${b ? '↑' : '↓'}</b></td>`).join('')}<td class="ch">${ph >= 4 ? 'score' : ''}</td></tr>${wrow}${rows}</table><p>${say}</p><small>Readings are illustrative; the steps and thresholds are the paper’s.</small></div>`);
+      return ph;
+    };
     return (dt, t) => {
       W.update(dt);
       if (t > next) {
-        next = t + 0.35; checks++;
-        const hp = W.posOf(4);
-        if (checks % 40 === 12) { ranks++; W.drones.forEach(d => d.i !== 4 && W.thread(4, d.i, P.mag, 0.9)); W.ripple(hp, P.mag, 30); }
-        else W.ripple(hp, P.mag, 5);
-        show();
+        next = t + 0.35;
+        raw = X.map(r => r.map(v => clamp(v + (H.rnd() - 0.5) * 0.5, 0.03, 1)));
+        if (t < 6) CAND.forEach(([i]) => i !== 4 && W.fly(W.posOf(i), 4, 0.3, {color: P.ink, size: 0.45, lift: 4}));
+      }
+      const ph = draw(t);
+      if (ph !== phase) {
+        phase = ph;
+        if (ph === 3) W.ripple(W.posOf(4), P.mag, 30);
+        if (ph === 4 && !tagged) { tagged = 1; CAND.forEach(([i, n], k) => W.tag(`${n}  ${sc[k].toFixed(2)}`, i, 6)); }
+        if (ph === 5) { W.thread(CAND[cur][0], CAND[best][0], P.mag, 3.5); W.tag('Gain < cost: head stays', CAND[cur][0], 3.5); }
       }
     };
   },
 });
 
 // ---------------- 3. Stage 2 ----------------
+// One task, slowed right down. Candidate numbers and the policy's odds are illustrative; the rules are the paper's.
+const TASK = [[1, 'U2', 64, 98], [2, 'U3', 22, 90], [6, 'U7', 81, 140], [7, 'U8', 55, 88], [8, 'U9', 47, 112], [10, 'U11', 38, 119]]; // [drone, name, battery %, finish ms]
+const ODDS = {U8: 0.58, U2: 0.30, U9: 0.12};
 BEATS.push({
   id: 'stage-2', short: 'Stage 2 · Tasks',
-  head: 'Every task gets a main drone and a backup, picked by a trained policy.',
-  body: 'The Fog Head scores each drone for this task, rules out the ones that can’t make it, then picks a primary and a different backup.',
-  clever: 'The policy looks at every drone in light of the others, and was trained with PPO to finish tasks on time without wasting work.',
-  deeper: {label: 'See how a task gets assigned \u2192', ids: ['features', 'admission', 'attention', 'actorcritic', 'reward', 'gae', 'ppo']},
-  method: 'Attention actor\u2013critic \u00b7 PPO', cycle: 6,
+  head: 'Stage 2: for every task, the Fog Head picks a main drone and a backup.',
+  body: 'A sensor asks the Fog Head for help with one task. The Fog Head describes every drone, rules some out, and a trained policy makes the pick. The task data then goes straight to the main drone.',
+  clever: '',
+  method: 'Attention actor–critic · PPO',
   steps: [
-    {at: 0, name: 'Describe', chip: '16 features', id: 'features', note: 'Each drone gets 16 numbers for this task: battery, queue, delays, slack.'},
-    {at: 0.9, name: 'Filter', chip: 'SOC \u2265 30%', id: 'admission', note: 'Drop drones that can\u2019t finish 25 ms early; keep the best three.'},
-    {at: 1.3, name: 'Compare', chip: 'Self-attention', id: 'attention', note: 'Judge each drone against the rest of the swarm.'},
-    {at: 1.7, name: 'Pick', chip: 'Actor', id: 'actorcritic', note: 'Choose a primary, then a backup with at least 15% charge.'},
-    {pre: true, name: 'Trained beforehand', chip: 'PPO', id: 'ppo', note: 'The policy learned offline, over 50 simulated episodes. During the mission it only picks; it doesn\u2019t keep learning.'},
+    {at: 0, name: 'Describe', chip: '16 features', id: 'features', note: 'Each drone gets 16 numbers for this task: battery, queue, delays, time to spare.'},
+    {at: 4, name: 'Filter', chip: 'Battery ≥ 30%', id: 'admission', note: 'Rule out drones under 30% battery or that can’t finish 25 ms before the deadline. Keep the best three.'},
+    {at: 8, name: 'Compare', chip: 'Self-attention', id: 'attention', note: 'Look at each of the three in light of the others.'},
+    {at: 11, name: 'Pick', chip: 'Actor', id: 'actorcritic', note: 'Choose a main drone, then a different backup with at least 15% battery.'},
+    {pre: true, name: 'Trained beforehand', chip: 'PPO', id: 'ppo', note: 'The policy learned offline in simulation. During the mission it only picks; it doesn’t keep learning.'},
   ],
-  img: 'img/beat3.webp', dur: 18, key: 3.6,
-  cam: path([[0, orbit(OV, OVD), OV], [2.5, orbit([-55, 18, -38], FD + 10), [-55, 18, -38]], [18, orbit([-55, 18, -38], FD - 10, AZ + 0.12), [-55, 18, -38]]]),
+  path: ['features', 'admission', 'attention', 'actorcritic', 'ppo'],
+  deeper: {label: 'Walk through each step →', ids: ['features', 'admission', 'attention', 'actorcritic', 'ppo', 'tiers', 'reward', 'gae']},
+  img: 'img/beat3.webp', dur: 19, key: 12,
+  cam: path([[0, orbit(OV, OVD), OV], [19, orbit(OV, OVD - 50, AZ + 0.12), OV]]),
   build({scene: S, fig}) {
-    const W = world(S), P = H.pal;
-    fig(LEGEND);
+    const W = world(S), P = H.pal, s = W.sensors[12], DL = 150, ADM = DL - 25;
     W.setRadio(4);
-    let cyc = -1, ev = () => {};
+    const why = ([, , b, f]) => b < 30 ? 'battery < 30%' : f > ADM ? `too slow (> ${ADM} ms)` : '';
+    const ok = TASK.filter(r => !why(r)), top = ok.slice().sort((a, b) => a[3] - b[3]).slice(0, 3).map(r => r[1]);
+    const prim = 'U8', back = 'U2', idx = n => TASK.find(r => r[1] === n)[0];
+    let phase = -1, ret = 0;
+    const draw = t => {
+      const ph = t < 4 ? 0 : t < 8 ? 1 : t < 11 ? 2 : t < 14 ? 3 : 4;
+      const rows = TASK.map(r => {
+        const [, n, b, f] = r, out = ph >= 1 && why(r), cut = ph >= 1 && !out && !top.includes(n);
+        const role = ph >= 3 && n === prim ? '<em class="pr">Main</em>' : ph >= 3 && n === back ? '<em class="bk">Backup</em>' : '';
+        const last = ph >= 2 && ODDS[n] ? `${Math.round(ODDS[n] * 100)}%` : out ? `✗ ${out}` : cut ? '✗ not in top 3' : '';
+        return `<tr class="${out || cut ? 'out' : ''}${role ? ' win' : ''}"><th>${n}${role}</th><td>${b}%</td><td>${f} ms</td><td class="sc">${last}</td></tr>`;
+      }).join('');
+      const say = [
+        `U5, the Fog Head that Stage 1 kept, gets a request: a task to finish within ${DL} ms. For each drone it works out 16 numbers for this exact task. Two are shown here.`,
+        `Admission: any drone under 30% battery, or that would finish later than ${ADM} ms (25 ms of safety margin), is ruled out. Of the rest, the best three go forward.`,
+        'Self-attention compares the three side by side, and the actor turns that into odds for each one.',
+        `${prim} is picked to run the task. For the backup, the actor picks again from the other drones with at least 15% battery: ${back}.`,
+        `The sensor sends the task data straight to ${prim}. The Fog Head only made the decision. If ${prim} fails, ${back} runs it.`,
+      ][ph];
+      fig(`<div class="pan"><div class="pan-h"><span>Inside the Fog Head · one task</span><span>deadline ${DL} ms</span></div><table class="t2"><tr><th></th><td class="ch">Battery</td><td class="ch">Finishes at</td><td class="ch">${ph >= 2 ? 'Policy odds' : ''}</td></tr>${rows}</table><p>${say}</p><small>Drone numbers and odds are illustrative; the rules are the paper’s.</small></div>`);
+      return ph;
+    };
     return (dt, t) => {
       W.update(dt);
-      const c = Math.floor(t / 6), u = t - c * 6;
-      if (c !== cyc) {
-        cyc = c;
-        const s = W.sensors[[1, 2, 0][c % 3]];
-        const bad = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11].sort(() => H.rnd() - 0.5).slice(0, 4);
-        ev = timeline([
-          [0, () => { W.lamp(s, true); W.fly(s.p, 4, 0.7, {color: P.ink, size: 0.6, lift: 8}); }],
-          [0.9, () => bad.forEach(i => W.drones[i].grey = true)],
-          [1.7, () => { const m = nearest(W, s.p, [4]), b = nearest(W, s.p, [4, m]); W.job = {m, b}; W.thread(4, m, P.amber, 2.6); W.thread(4, b, P.t2, 2.6); W.setSpare(b); }],
-          [2.6, () => W.fly(s.p, W.job.m, 0.8, {size: 1.3, done: () => { W.drones[W.job.m].work = 2; }})],
-          [4.9, () => W.fly(W.posOf(W.job.m), s.p, 0.7, {done: () => W.lamp(s, false)})],
-          [5.5, () => { W.setSpare(-1); bad.forEach(i => W.drones[i].grey = false); }],
-        ]);
-      }
-      ev(u);
+      const ph = draw(t);
+      // reasons one at a time so the tags don't pile up
+      TASK.filter(r => why(r) || !top.includes(r[1])).forEach((r, k) => { const at = 4.2 + k * 1.2; if (t >= at && t - dt < at) W.tag(`${r[1]}: ${why(r) || 'not in top 3'}`, r[0], 1.3); });
+      if (t > 17.6 && !ret) { ret = 1; W.fly(W.posOf(idx(prim)), s.p, 0.8, {done: () => W.lamp(s, false)}); }
+      if (ph === phase) return;
+      phase = ph;
+      if (ph === 0) { W.lamp(s, true); W.fly(s.p, 4, 0.8, {color: P.ink, size: 0.6, lift: 8}); W.tag('Task request → Fog Head', 4, 3.5); }
+      if (ph === 1) TASK.forEach(r => { const o = why(r) || (!top.includes(r[1]) && 'not in top 3'); if (o) W.drones[r[0]].grey = true; });
+      if (ph === 3) { W.thread(4, idx(prim), P.amber, 3); W.thread(4, idx(back), P.t2, 3); W.setSpare(idx(back)); W.tag(`${prim}: main`, idx(prim), 3); W.tag(`${back}: backup`, idx(back), 3); }
+      if (ph === 4) { W.tag('Data goes straight to the main drone', idx(prim), 4.5); W.fly(s.p, idx(prim), 1, {size: 1.3, done: () => { W.drones[idx(prim)].work = 2.5; }}); }
     };
   },
 });
@@ -223,7 +284,8 @@ BEATS.push({
   head: 'When a drone fails, the swarm already knows who’s next.',
   body: 'If the Fog Head fails or runs low, the next drone in the SPOTIS ranking takes over at once. If a task’s primary fails, its backup runs it.',
   clever: 'Both fallbacks are decided before anything breaks, so recovery is just a lookup.',
-  deeper: {label: 'See the backup step in \u2192', ids: ['reliability', 'backup', 'live']},
+  path: ['backup'],
+  deeper: {label: 'What the backup does while it waits \u2192', ids: ['backup', 'reliability']},
   img: 'img/beat4.webp', dur: 18, key: 10.4,
   cam: path([[0, orbit([-62, 20, -38], FD), [-62, 20, -38]], [4.2, orbit([-62, 20, -38], FD), [-62, 20, -38]], [7, orbit([62, 20, 40], FD + 10), [62, 20, 40]], [18, orbit([62, 20, 40], FD - 10, AZ + 0.12), [62, 20, 40]]]),
   build({scene: S, fig}) {
@@ -248,24 +310,21 @@ BEATS.push({
 const ROWS = [['This framework', 45, 'me'], ['ReLIEF', 39], ['FODAS', 22], ['No Fog Head', 19]];
 BEATS.push({
   id: 'results', short: 'How it did',
-  head: 'Faster, fewer misses, less energy.',
-  body: 'Share of tasks finished before the 150 ms deadline, from the paper’s Fig. 4(a).',
-  clever: 'Mean delay 143.1 ms (8–40% lower than rivals) and 156.5 J per delivered task (11–52% lower).',
-  deeper: {label: 'See what flight costs \u2192', ids: ['energy']},
+  head: 'More tasks on time, less waiting, less energy.',
+  body: 'Deadlines run from 150 ms (urgent) to 550 ms. By the 150 ms mark this framework had already finished 45% of all tasks, more than any rival tested (paper, Fig. 4a).',
+  clever: 'Average delay 143.1 ms, 8–40% lower. Energy 156.5 J per task, 11–52% lower. ReLIEF and FODAS are earlier learning-based schedulers; “No Fog Head” has no coordinator.',
+  path: ['live'],
+  deeper: {label: 'Run the whole swarm yourself →', ids: ['live', 'energy', 'reward', 'gae']},
   img: 'img/beat5.webp', dur: 18, key: 10,
   cam: path([[0, orbit(OV, OVD), OV], [18, orbit(OV, OVD - 40, AZ + 0.1), OV]]),
   build({scene: S, fig}) {
-    const W = world(S, {n: 10}), P = H.pal;
-    // left: five drones held still over one spot; right: five cruising a long loop
-    W.drones.forEach((d, i) => { if (i < 5) d.fixed = V(52 + (i % 3) * 11, 24 + (i % 2) * 5, -40 + Math.floor(i / 3) * 12); });
-    const loop = k => V(-25 + Math.cos(k) * 58, 24, 40 + Math.sin(k) * 38);
-    const cr = W.drones.slice(5);
-    S.add(H.line(Array.from({length: 97}, (_, k) => loop(k / 96 * Math.PI * 2)), P.brass, 0.7));
-    W.tag('Hover: 870.5 W', 0, 1e9); W.tag('Cruise 12 m/s: ~779 W', 7, 1e9);
-    fig(`<div class="bars" role="img" aria-label="Percentage of jobs that met their deadlines">${ROWS.map(([n, v, c]) => `<div class="row ${c || ''}"><span>${n}</span><i style="--w:${v}"></i><b>${v}%</b></div>`).join('')}</div>`);
+    const W = world(S), P = H.pal;
+    W.setRadio(4);
+    fig(`<div class="bars" role="img" aria-label="Share of all tasks finished by 150 ms">${ROWS.map(([n, v, c]) => `<div class="row ${c || ''}"><span>${n}</span><i style="--w:${v}"></i><b>${v}%</b></div>`).join('')}</div><small>Share of all tasks finished within 150 ms.</small>`);
+    let next = 0.5;
     return (dt, t) => {
-      cr.forEach((d, k) => { d.fixed = loop(t * 0.16 + k * 1.25); });
       W.update(dt);
+      if (t > next) { next = t + 0.9; const s = W.sensors[Math.floor(H.rnd() * W.sensors.length)], d = nearest(W, s.p); W.lamp(s, true); W.fly(s.p, d, 0.5, {done: () => { W.drones[d].work = 0.5; W.fly(W.posOf(d), s.p, 0.5, {done: () => W.lamp(s, false)}); }}); }
     };
   },
 });

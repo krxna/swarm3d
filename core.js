@@ -70,10 +70,10 @@ const H = {};
   };
   H.ground = (size = 200, y = 0) => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'); g.fillStyle = H.pal.land; g.fillRect(0, 0, 256, 256);
+    const g = c.getContext('2d'); g.fillStyle = H.pal.bg; g.fillRect(0, 0, 256, 256);
     g.strokeStyle = H.pal.grid; g.lineWidth = 2; for (let i = 0; i <= 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(size / 40, size / 40);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), H.mat('#fff', {map: t}));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), H.basic('#fff', {map: t})); // unlit: same cream as the page
     m.rotation.x = -Math.PI / 2; m.position.y = y; return m;
   };
   // battery tank: cylinder whose fill level is set(0..1)
@@ -103,14 +103,26 @@ const BEATS = [];
 const APP = {};
 {
   let renderer, camera, controls, view = 'story', cur = -1, built = {}, playing = true, paused = false, ended = false;
-  let localT = 0;
+  let localT = 0, inView = true;
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = id => document.getElementById(id);
   const camFrom = new THREE.Vector3(), camTo = new THREE.Vector3(), tgFrom = new THREE.Vector3(), tgTo = new THREE.Vector3();
   let camK = 1;
   const seen = new Set();
   const beatOf = id => BEATS.findIndex(b => b.deeper.ids.includes(id));
-  const order = () => BEATS.flatMap(b => b.deeper.ids).map(id => CH.findIndex(c => c.id === id)).filter(k => k >= 0);
+  // the one linear path: each chapter is its overview beat followed by its concept pages (b.path)
+  let SEQ = [];
+  const pos = () => SEQ.findIndex(s => view === 'concept' ? s.c === cur : s.c == null && s.b === cur);
+  const chapterOf = () => { const p = pos(); return p >= 0 ? SEQ[p].b : view === 'concept' ? beatOf(CH[cur] && CH[cur].id) : cur; };
+  const visit = s => s.c == null ? story(s.b) : concept(s.c);
+  const go = d => { const p = pos(), n = p + d; if (p < 0) return d > 0 ? visit(SEQ.find(s => s.b === chapterOf() + 1) || SEQ[0]) : visit(SEQ.find(s => s.b === chapterOf())); if (n >= SEQ.length) return end(); visit(SEQ[Math.max(0, n)]); };
+  const nameOf = s => !s ? 'Finish' : s.c == null ? BEATS[s.b].short : CH[s.c].short;
+  // lesson cards: highlight the chapter, fill = how far through its pages
+  const progress = () => {
+    const k = chapterOf(), pages = SEQ.filter(s => s.b === k), at = pages.indexOf(SEQ[pos()]);
+    document.querySelectorAll('#prog button').forEach((el, j) => { el.setAttribute('aria-current', j === k ? 'step' : 'false'); el.style.setProperty('--f', j < k ? 1 : j > k ? 0 : (at + 1) / pages.length); });
+  };
+  const stripHTML = (b, now = -1) => (b.steps || []).map((s, k) => `<li data-c="${s.id}" class="${s.pre ? 'pre' : ''}${k < now ? ' on' : ''}${k === now ? ' now' : ''}"><span class="n">${s.pre ? '\u2713' : k + 1}</span><div><b>${s.name}</b><small>${s.note}</small></div><span class="chip">${s.chip}</span></li>`).join('');
 
   function lights(scene) {
     scene.add(new THREE.HemisphereLight(0xffffff, 0x887766, 0.8));
@@ -118,7 +130,7 @@ const APP = {};
   }
   function buildConcept(i) {
     const ch = CH[i], scene = new THREE.Scene();
-    scene.background = new THREE.Color(H.pal.bg); lights(scene);
+    lights(scene); // transparent: the page's blueprint grid shows through, as in the story
     H.reseed(11 + i * 97);
     const entry = {scene, ui: [], v: {}, out: ''};
     const ctx = {
@@ -179,15 +191,16 @@ const APP = {};
     setView('story'); cur = i;
     const b = BEATS[i];
     $('bh').textContent = b.head; $('bb').textContent = b.body;
-    $('bc').innerHTML = b.clever; $('deeper').textContent = b.deeper.label;
+    $('bc').innerHTML = b.clever; $('bc').hidden = !!b.steps; $('deeper').textContent = b.deeper.label; $('deeper').hidden = !(b.path || []).length; $('next').hidden = !$('deeper').hidden;
     $('bfig').innerHTML = '';
-    $('stepname').innerHTML = `Step ${i + 1}<span>${b.short}</span>`;
+    $('stepname').innerHTML = `${String(i + 1).padStart(2, '0')}<span>${b.short}</span>`;
     $('kick').textContent = b.method || ''; $('kick').hidden = !b.method;
     $('strip').hidden = !b.steps;
-    $('strip').innerHTML = (b.steps || []).map((s, k) => `<li data-c="${s.id}"${s.pre ? ' class="pre"' : ''}><span class="n">${s.pre ? '\u2713' : k + 1}</span><div><b>${s.name}</b><small>${s.note}</small></div><span class="chip">${s.chip}</span></li>`).join('');
+    $('strip').innerHTML = stripHTML(b);
     seek(i, RM || paused ? b.key : 0);
     $('bfig').innerHTML = built['story' + i].fig;
-    document.querySelectorAll('#prog button').forEach((el, k) => { el.setAttribute('aria-current', k === i ? 'step' : 'false'); el.style.setProperty('--f', k < i ? 1 : 0); });
+    APP.resize();
+    progress(); $('next').setAttribute('aria-label', 'Next: ' + nameOf(SEQ[pos() + 1]));
     const c = b.cam(localT); camera.position.set(...c.p); controls.target.set(...c.t); camK = 1;
     if (!fromHash) history.replaceState(null, '', location.hash === '#film' ? '#film' : '#' + b.id);
   }
@@ -214,15 +227,17 @@ const APP = {};
     $('details').open = false;
     renderUI(entry);
     // chips: the concepts that belong to this beat
-    const ids = bk >= 0 ? BEATS[bk].deeper.ids : [ch.id];
-    $('chips').innerHTML = `<span class="beatname">${bk >= 0 ? BEATS[bk].short : ''}</span>` + ids.map(id => { const k = CH.findIndex(c => c.id === id); return `<button data-k="${k}" aria-current="${k === i}">${CH[k].short}</button>`; }).join('');
-    $('concept').scrollTop = 0; scrollTo(0, 0);
+    const B = bk >= 0 ? BEATS[bk] : null, si = B && B.steps ? B.steps.findIndex(s => s.id === ch.id) : -1;
+    if (si >= 0) $('chips').innerHTML = `<button class="beatname link" data-b="${bk}">\u2190 ${B.short} \u00b7 step ${si + 1} of ${B.steps.length}</button><ol class="crumbs">${B.steps.map((s, k) => `<li data-c="${s.id}" class="${k < si ? 'on' : ''}${k === si ? ' now' : ''}" title="${s.name}">${k === si ? `<b>${s.pre ? '\u2713' : k + 1}</b> ${s.name} \u00b7 <span>${s.chip}</span>` : s.pre ? '\u2713' : k + 1}</li>`).join('')}</ol>`;
+    else { const ids = B ? B.deeper.ids : [ch.id]; $('chips').innerHTML = `<button class="beatname link" data-b="${Math.max(0, bk)}">\u2190 ${B ? B.short : ''}</button>` + ids.map(id => { const k = CH.findIndex(c => c.id === id); return `<button data-k="${k}" aria-current="${k === i}">${CH[k].short}</button>`; }).join(''); }
+    progress();
+    const nx = SEQ[pos() + 1]; $('cnext').innerHTML = pos() < 0 ? 'Back to the path \u2192' : `Next: ${nameOf(nx)} \u2192`;
+    $('concept').scrollTop = 0; $('app').scrollIntoView({block: 'start'});
     camFrom.copy(camera.position); tgFrom.copy(controls.target);
     camTo.set(...ch.cam); tgTo.set(...(ch.target || [0, 0, 0])); camK = fromStory ? 0.999 : 0;
     if (fromStory) { camera.position.copy(camTo); controls.target.copy(tgTo); camK = 1; }
     if (!fromHash) history.replaceState(null, '', '#' + ch.id);
   }
-  const step = d => { const o = order(), k = o.indexOf(cur); concept(o[(k + d + o.length) % o.length]); };
 
   function route(fromHash) {
     const h = location.hash.slice(1);
@@ -253,33 +268,38 @@ const APP = {};
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
     const resize = APP.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
       // story on a wide screen: push the scene centre right, clear of the placard
-      if (view === "story" && w > 800) camera.setViewOffset(w, h, -w * 0.2, 0, w, h); else camera.clearViewOffset();
+      if (view === "story" && w > 800) camera.setViewOffset(w, h, $('bfig').innerHTML ? -w * 0.03 : -w * 0.2, 0, w, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix(); };
     const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+    // the app sits below the hero: hold the story clock and skip rendering while it's off screen
+    new IntersectionObserver(([e]) => inView = e.isIntersecting, {threshold: .15}).observe($('app'));
+    APP.story = story; APP.concept = concept; APP.state = () => ({view, cur, ended, chapter: chapterOf()});
+    SEQ = BEATS.flatMap((b, k) => [{b: k}, ...(b.path || []).map(id => ({b: k, c: CH.findIndex(c => c.id === id)})).filter(s => s.c >= 0)]);
 
     $('prog').innerHTML = BEATS.map((b, k) => `<button data-k="${k}"><img src="${b.img}" alt=""><span><em>${String(k + 1).padStart(2, '0')}</em>${b.short}</span><i></i></button>`).join('');
     $('total').textContent = CH.length;
     $('strip').onclick = e => { const li = e.target.closest('li'); if (li) concept(CH.findIndex(c => c.id === li.dataset.c)); };
     $('prog').onclick = e => { const b = e.target.closest('button'); if (b) story(+b.dataset.k); };
-    $('prev').onclick = () => story(cur - 1);
-    $('next').onclick = () => cur === BEATS.length - 1 ? end() : story(cur + 1);
-    const setPause = p => { paused = p; $('pause').textContent = p ? 'Resume story' : 'Pause story'; $('pause').setAttribute('aria-pressed', p); };
+    $('prev').onclick = () => go(-1);
+    $('next').onclick = () => go(1);
+    const setPause = p => { paused = p; $('pause').textContent = p ? 'Play' : 'Pause'; $('pause').setAttribute('aria-pressed', p); };
     setPause(RM);
     $('pause').onclick = () => { if (ended) { $('end').hidden = true; ended = false; story(0); setPause(false); return; } setPause(!paused); };
-    $('deeper').onclick = () => concept(CH.findIndex(c => c.id === BEATS[cur].deeper.ids[0]));
+    $('deeper').onclick = () => go(1);
     $('again').onclick = () => { setPause(false); story(0); };
     $('explore').onclick = () => { $('index').hidden = false; };
-    $('toStory').onclick = () => story(Math.max(0, beatOf(CH[cur] && CH[cur].id)));
+    $('toStory').onclick = () => { if (view === 'concept') story(Math.max(0, beatOf(CH[cur] && CH[cur].id))); };
     $('toIndex').onclick = () => { $('index').hidden = false; };
     $('closeIndex').onclick = () => { $('index').hidden = true; };
-    $('cprev').onclick = () => step(-1); $('cnext').onclick = () => step(1);
-    $('chips').onclick = e => { const b = e.target.closest('button'); if (b) concept(+b.dataset.k); };
+    $('cprev').onclick = () => go(-1); $('cnext').onclick = () => go(1);
+    $('chips').onclick = e => { const t = e.target.closest('button,li'); if (!t) return; if (t.dataset.b) story(+t.dataset.b); else if (t.dataset.k) concept(+t.dataset.k); else if (t.dataset.c) concept(CH.findIndex(c => c.id === t.dataset.c)); };
     addEventListener('keydown', e => {
       if (e.target.closest('input')) return;
       if (e.key === 'Escape') $('index').hidden = true;
+      if (!inView || document.body.classList.contains('overlay')) return;
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const d = e.key === 'ArrowRight' ? 1 : -1;
-      if (view === 'concept') step(d); else if (d > 0 && cur === BEATS.length - 1) end(); else story(cur + d);
+      go(d);
     });
     buildIndex();
 
@@ -291,17 +311,17 @@ const APP = {};
 
     let last = performance.now(), t = 0;
     const loop = now => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+      if (!inView) { requestAnimationFrame(loop); return; }
       const e = get(view, cur);
       if (view === 'story') {
         const b = BEATS[cur];
         if (!paused && !ended) {
           localT += dt; e.update(dt, localT);
-          if (localT > b.dur) { if (cur < BEATS.length - 1) story(cur + 1); else end(); }
+          if (localT > b.dur) seek(cur, 0);
         }
         const c = b.cam(localT); camera.position.set(...c.p); camera.lookAt(...c.t);
         if (b.steps) { const tt = b.cycle ? localT % b.cycle : localT; let k = -1; b.steps.forEach((s, j) => { if (!s.pre && tt >= s.at) k = j; }); document.querySelectorAll('#strip li:not(.pre)').forEach((el, j) => { el.classList.toggle('on', j < k); el.classList.toggle('now', j === k); }); }
-        const f = Math.min(1, localT / b.dur); const el = document.querySelector(`#prog button[data-k="${cur}"]`); if (el) el.style.setProperty('--f', f);
       } else {
         if (camK < 1) { camK = Math.min(1, camK + dt / 1.2); const k = H.ease(camK); camera.position.lerpVectors(camFrom, camTo, k); controls.target.lerpVectors(tgFrom, tgTo, k); }
         if (!RM) t += dt;
