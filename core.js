@@ -1,0 +1,308 @@
+// Shared helpers (H), chapter registry (CH) and the app shell (APP).
+const CH = [];
+const H = {};
+{
+  let seed = 7;
+  H.reseed = s => { seed = s; };
+  H.rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  H.gauss = () => Math.sqrt(-2 * Math.log(H.rnd() + 1e-12)) * Math.cos(2 * Math.PI * H.rnd());
+  H.clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  H.lerp = (a, b, k) => a + (b - a) * k;
+  H.ease = k => k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+  H.V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  const PAL = {
+    light: {bg: '#d9ddd3', land: '#eef0ea', grid: '#c9cfc1', ink: '#191c17', t2: '#3f6d96', brown: '#8a5a33', mag: '#d4482a', good: '#2f7d4f', bad: '#b8342a', dim: '#9aa09a', gold: '#b88a14', amber: '#f0a43a', bone: '#ece8de', wood: '#4a2f20', brass: '#b8913f'},
+    dark: {bg: '#121411', land: '#1b1f1a', grid: '#2b3129', ink: '#e9ebe4', t2: '#86acd2', brown: '#cf9461', mag: '#ff6a45', good: '#5cc48a', bad: '#ff6b5a', dim: '#596059', gold: '#e8b93a', amber: '#ffb347', bone: '#ece8de', wood: '#3a2418', brass: '#c9a24e'},
+  };
+  H.isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+  H.setTheme = () => { H.pal = H.isDark() ? PAL.dark : PAL.light; };
+  H.setTheme();
+
+  H.mat = (c, o = {}) => new THREE.MeshLambertMaterial({color: c, ...o});
+  H.basic = (c, o = {}) => new THREE.MeshBasicMaterial({color: c, ...o});
+  H.box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), c instanceof THREE.Material ? c : H.mat(c, o));
+  H.sph = (r, c, o) => new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), c instanceof THREE.Material ? c : H.mat(c, o));
+  H.cyl = (rt, rb, h, c, o) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 24), c instanceof THREE.Material ? c : H.mat(c, o));
+  H.at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+  H.lineMat = (c, o = 1) => new THREE.LineBasicMaterial({color: c, transparent: o < 1, opacity: o});
+  H.line = (pts, c, o) => new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), H.lineMat(c, o));
+  H.setLine = (l, pts) => { l.geometry.dispose(); l.geometry = new THREE.BufferGeometry().setFromPoints(pts); };
+  // thick 3D line between two points (cylinder)
+  H.rod = (r, c, o) => { const m = H.cyl(r, r, 1, c, o); m.userData.rod = true; return m; };
+  H.setRod = (m, a, b) => {
+    const d = b.clone().sub(a), len = Math.max(d.length(), 1e-4);
+    m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(1, len, 1);
+    m.quaternion.setFromUnitVectors(H.V(0, 1, 0), d.divideScalar(len));
+  };
+
+  // text label sprite; .set(text) redraws
+  H.label = (text, {size = 2.2, color, bg = null, bold = true} = {}) => {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, depthWrite: false, transparent: true}));
+    spr.renderOrder = 10;
+    spr.set = t => {
+      if (t === spr.userData.t) return spr; spr.userData.t = t;
+      const font = `${bold ? 800 : 600} 64px Archivo, system-ui, sans-serif`;
+      g.font = font; const lines = String(t).split('\n');
+      const w = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))) + 36, h = lines.length * 76 + 20;
+      c.width = w; c.height = h; g.font = font; g.textBaseline = 'middle';
+      if (bg) { g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, w, h, 18); g.fill(); }
+      else { g.lineWidth = 12; g.strokeStyle = H.pal.land; lines.forEach((l, i) => g.strokeText(l, 18, 48 + i * 76)); }
+      g.fillStyle = color || H.pal.ink; lines.forEach((l, i) => g.fillText(l, 18, 48 + i * 76));
+      tex.needsUpdate = true; spr.scale.set(size * w / 76, size * h / 76, 1); return spr;
+    };
+    return spr.set(text);
+  };
+
+  // drone model
+  const bodyGeo = new THREE.BoxGeometry(3, 0.9, 3), armGeo = new THREE.BoxGeometry(7, 0.3, 0.4), rotGeo = new THREE.CylinderGeometry(1.4, 1.4, 0.1, 20);
+  H.drone = (color, s = 1) => {
+    const g = new THREE.Group(), m = H.mat(color);
+    g.add(new THREE.Mesh(bodyGeo, m));
+    for (const r of [Math.PI / 4, -Math.PI / 4]) { const a = new THREE.Mesh(armGeo, m); a.rotation.y = r; g.add(a); }
+    g.rotors = [[2.5, 2.5], [-2.5, 2.5], [2.5, -2.5], [-2.5, -2.5]].map(([x, z]) => {
+      const r = new THREE.Mesh(rotGeo, H.basic(H.pal.ink, {transparent: true, opacity: 0.3})); r.position.set(x, 0.5, z); g.add(r); return r; });
+    g.bodyMat = m; g.scale.setScalar(s);
+    g.spin = (dt, k = 1) => g.rotors.forEach((r, i) => r.rotation.y += (i % 2 ? 1 : -1) * dt * 30 * k);
+    return g;
+  };
+  H.ground = (size = 200, y = 0) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d'); g.fillStyle = H.pal.land; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = H.pal.grid; g.lineWidth = 2; for (let i = 0; i <= 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(size / 40, size / 40);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), H.mat('#fff', {map: t}));
+    m.rotation.x = -Math.PI / 2; m.position.y = y; return m;
+  };
+  // battery tank: cylinder whose fill level is set(0..1)
+  H.battery = (h = 8, r = 1.6) => {
+    const g = new THREE.Group();
+    const shell = H.cyl(r, r, h, H.pal.ink, {transparent: true, opacity: 0.15}); shell.position.y = h / 2; g.add(shell);
+    const fill = H.cyl(r * 0.85, r * 0.85, 1, H.pal.good); g.add(fill);
+    const cap = H.cyl(r * 0.4, r * 0.4, 0.5, H.pal.ink); cap.position.y = h + 0.25; g.add(cap);
+    g.set = v => { v = H.clamp(v, 0.001, 1); fill.scale.y = h * v; fill.position.y = h * v / 2; fill.material.color.set(v < 0.3 ? H.pal.bad : v < 0.5 ? H.pal.gold : H.pal.good); };
+    g.set(1); return g;
+  };
+  // a row of value bars (HTML-free 3D bar chart). returns {group, set(values)}
+  H.bars = (n, {w = 2, gap = 0.8, maxH = 10, color} = {}) => {
+    const g = new THREE.Group(), bars = [];
+    for (let i = 0; i < n; i++) { const b = H.box(w, 1, w, color || H.pal.brown); b.position.x = (i - (n - 1) / 2) * (w + gap); g.add(b); bars.push(b); }
+    g.bars = bars;
+    g.set = vals => vals.forEach((v, i) => { const h = Math.max(0.05, v * maxH); bars[i].scale.y = h; bars[i].position.y = h / 2; });
+    return g;
+  };
+  H.arc = (a, b, k, lift = 12) => H.V(0, 0, 0).lerpVectors(a, b, k).add(H.V(0, Math.sin(k * Math.PI) * lift, 0));
+}
+
+
+// ---------------- app shell ----------------
+// Two views share one renderer: the 5-beat story (BEATS, scripted camera) and the concept scenes (CH, orbit camera).
+const BEATS = [];
+const APP = {};
+{
+  let renderer, camera, controls, view = 'story', cur = -1, built = {}, playing = true, paused = false, ended = false;
+  let localT = 0;
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const camFrom = new THREE.Vector3(), camTo = new THREE.Vector3(), tgFrom = new THREE.Vector3(), tgTo = new THREE.Vector3();
+  let camK = 1;
+  const beatOf = id => BEATS.findIndex(b => b.deeper.ids.includes(id));
+  const order = () => BEATS.flatMap(b => b.deeper.ids).map(id => CH.findIndex(c => c.id === id)).filter(k => k >= 0);
+
+  function lights(scene) {
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x887766, 0.8));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(-60, 160, 80); scene.add(sun);
+  }
+  function buildConcept(i) {
+    const ch = CH[i], scene = new THREE.Scene();
+    scene.background = new THREE.Color(H.pal.bg); lights(scene);
+    H.reseed(11 + i * 97);
+    const entry = {scene, ui: [], v: {}, out: ''};
+    const ctx = {
+      scene, v: entry.v, camera: () => camera, canvas: () => renderer.domElement,
+      ui: defs => { entry.ui = defs; defs.forEach(d => { if (d.type === 'range') entry.v[d.id] = d.value; }); },
+      out: html => { if (html !== entry.out) { entry.out = html; if (view === 'concept' && cur === i) $('readout').innerHTML = html; } },
+    };
+    entry.update = ch.build(ctx) || (() => {});
+    return entry;
+  }
+  function buildBeat(i) {
+    const b = BEATS[i], scene = new THREE.Scene();
+    H.reseed(5 + i * 31);
+    const entry = {scene, fig: ''};
+    const ctx = {scene, fig: html => { if (html !== entry.fig) { entry.fig = html; if (view === 'story' && cur === i) $('bfig').innerHTML = html; } }};
+    entry.update = b.build(ctx) || (() => {});
+    return entry;
+  }
+  const get = (v, i) => built[v + i] || (built[v + i] = v === 'story' ? buildBeat(i) : buildConcept(i));
+
+  function renderUI(entry) {
+    const box = $('controls');
+    box.innerHTML = '';
+    box.hidden = !entry.ui.length;
+    for (const d of entry.ui) {
+      if (d.type === 'range') {
+        const wrap = document.createElement('label'); wrap.className = 'rng';
+        const top = document.createElement('span'), val = document.createElement('b');
+        top.textContent = d.label; const fmt = d.fmt || (x => x);
+        val.textContent = fmt(entry.v[d.id]);
+        const inp = Object.assign(document.createElement('input'), {type: 'range', min: d.min, max: d.max, step: d.step, value: entry.v[d.id], id: 'r-' + d.id});
+        inp.oninput = () => { entry.v[d.id] = +inp.value; val.textContent = fmt(+inp.value); d.on && d.on(+inp.value); };
+        top.append(val); wrap.append(top, inp); box.append(wrap);
+      } else {
+        const b = Object.assign(document.createElement('button'), {textContent: d.label, className: d.primary ? 'go' : ''});
+        b.onclick = () => d.on(b); box.append(b);
+      }
+    }
+  }
+
+  function setView(v) {
+    view = v; $('app').dataset.view = v;
+    controls.enabled = v === "concept";
+    APP.resize && APP.resize();
+    $('end').hidden = true; ended = false;
+  }
+
+  // ---- story ----
+  // fast-forward a fresh beat to time T in small steps (used for reduced motion and for jumping)
+  function seek(i, T) {
+    delete built['story' + i];
+    const e = get('story', i);
+    for (let t = 0; t < T; t += 1 / 30) e.update(1 / 30, t + 1 / 30);
+    localT = T;
+  }
+  function story(i, fromHash) {
+    i = Math.max(0, Math.min(BEATS.length - 1, i));
+    setView('story'); cur = i;
+    const b = BEATS[i];
+    $('bh').textContent = b.head; $('bb').textContent = b.body;
+    $('bc').innerHTML = b.clever; $('deeper').textContent = b.deeper.label;
+    $('bfig').innerHTML = '';
+    $('stepname').textContent = `Step ${i + 1} of ${BEATS.length}: ${b.short}`;
+    seek(i, RM || paused ? b.key : 0);
+    $('bfig').innerHTML = built['story' + i].fig;
+    document.querySelectorAll('#prog button').forEach((el, k) => { el.setAttribute('aria-current', k === i ? 'step' : 'false'); el.style.setProperty('--f', k < i ? 1 : 0); });
+    const c = b.cam(localT); camera.position.set(...c.p); controls.target.set(...c.t); camK = 1;
+    if (!fromHash) history.replaceState(null, '', location.hash === '#film' ? '#film' : '#' + b.id);
+  }
+  function end() {
+    ended = true; $('end').hidden = false;
+  }
+
+  // ---- concepts ----
+  function concept(i, fromHash) {
+    i = (i + CH.length) % CH.length;
+    const fromStory = view !== 'concept';
+    setView('concept'); if (i === cur && !fromStory) return; cur = i;
+    const ch = CH[i], entry = get('concept', i), bk = beatOf(ch.id);
+    $('title').textContent = ch.title;
+    $('simple').textContent = ch.simple;
+    $('analogy').textContent = ch.analogy || ''; $('analogy').hidden = !ch.analogy;
+    $('why').textContent = ch.why;
+    $('tech').textContent = ch.tech;
+    $('eq').textContent = ch.eq || ''; $('eq').hidden = !ch.eq;
+    $('see').innerHTML = ch.see.map(s => `<li>${s}</li>`).join('');
+    $('links').innerHTML = ch.links.map(([t, u, kind]) => `<li><a href="${u}" target="_blank" rel="noopener">${t} \u2197</a><span>${kind}</span></li>`).join('');
+    $('readout').innerHTML = entry.out;
+    $('details').open = false;
+    renderUI(entry);
+    // chips: the concepts that belong to this beat
+    const ids = bk >= 0 ? BEATS[bk].deeper.ids : [ch.id];
+    $('chips').innerHTML = `<span class="beatname">${bk >= 0 ? BEATS[bk].short : ''}</span>` + ids.map(id => { const k = CH.findIndex(c => c.id === id); return `<button data-k="${k}" aria-current="${k === i}">${CH[k].short}</button>`; }).join('');
+    $('concept').scrollTop = 0; scrollTo(0, 0);
+    camFrom.copy(camera.position); tgFrom.copy(controls.target);
+    camTo.set(...ch.cam); tgTo.set(...(ch.target || [0, 0, 0])); camK = fromStory ? 0.999 : 0;
+    if (fromStory) { camera.position.copy(camTo); controls.target.copy(tgTo); camK = 1; }
+    if (!fromHash) history.replaceState(null, '', '#' + ch.id);
+  }
+  const step = d => { const o = order(), k = o.indexOf(cur); concept(o[(k + d + o.length) % o.length]); };
+
+  function route(fromHash) {
+    const h = location.hash.slice(1);
+    const bi = BEATS.findIndex(b => b.id === h), ci = CH.findIndex(c => c.id === h);
+    document.documentElement.classList.toggle('film', h === 'film');
+    if (ci >= 0) concept(ci, fromHash);
+    else story(bi >= 0 ? bi : 0, fromHash);
+  }
+
+  function buildIndex() {
+    $('ilist').innerHTML = BEATS.map((b, k) => `<section class="ibeat"><img src="${b.img}" alt="" loading="lazy"><div><h3><button class="link" data-b="${k}">${b.short}</button></h3><p>${b.head}</p><div class="ichips">${b.deeper.ids.map(id => { const c = CH.find(x => x.id === id); return c ? `<button data-c="${id}">${c.short}</button>` : ''; }).join('')}</div></div></section>`).join('');
+    $('ilist').onclick = e => {
+      const t = e.target.closest('button'); if (!t) return;
+      $('index').hidden = true;
+      if (t.dataset.b) story(+t.dataset.b); else concept(CH.findIndex(c => c.id === t.dataset.c));
+    };
+  }
+
+  APP.boot = () => {
+    const canvas = $('c');
+    renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    camera = new THREE.PerspectiveCamera(38, 1, 0.5, 4000);
+    APP.camera = camera;
+    camera.position.set(80, 70, 110);
+    controls = new THREE.OrbitControls(camera, canvas);
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
+    const resize = APP.resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
+      // story on a wide screen: push the scene centre right, clear of the placard
+      if (view === "story" && w > 800) camera.setViewOffset(w, h, -w * 0.2, 0, w, h); else camera.clearViewOffset();
+      camera.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+
+    $('prog').innerHTML = BEATS.map((b, k) => `<button data-k="${k}" aria-label="${b.short}"><span>${b.short}</span><i></i></button>`).join('');
+    $('prog').onclick = e => { const b = e.target.closest('button'); if (b) story(+b.dataset.k); };
+    $('prev').onclick = () => story(cur - 1);
+    $('next').onclick = () => cur === BEATS.length - 1 ? end() : story(cur + 1);
+    const setPause = p => { paused = p; $('pause').textContent = p ? 'Play' : 'Pause'; $('pause').setAttribute('aria-pressed', p); };
+    setPause(RM);
+    $('pause').onclick = () => { if (ended) { $('end').hidden = true; ended = false; story(0); setPause(false); return; } setPause(!paused); };
+    $('deeper').onclick = () => concept(CH.findIndex(c => c.id === BEATS[cur].deeper.ids[0]));
+    $('again').onclick = () => { setPause(false); story(0); };
+    $('explore').onclick = () => { $('index').hidden = false; };
+    $('toStory').onclick = () => story(Math.max(0, beatOf(CH[cur] && CH[cur].id)));
+    $('toIndex').onclick = () => { $('index').hidden = false; };
+    $('closeIndex').onclick = () => { $('index').hidden = true; };
+    $('cprev').onclick = () => step(-1); $('cnext').onclick = () => step(1);
+    $('chips').onclick = e => { const b = e.target.closest('button'); if (b) concept(+b.dataset.k); };
+    addEventListener('keydown', e => {
+      if (e.target.closest('input')) return;
+      if (e.key === 'Escape') $('index').hidden = true;
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const d = e.key === 'ArrowRight' ? 1 : -1;
+      if (view === 'concept') step(d); else if (d > 0 && cur === BEATS.length - 1) end(); else story(cur + d);
+    });
+    buildIndex();
+
+    const retheme = () => { H.setTheme(); built = {}; const k = cur; cur = -1; view === 'concept' ? concept(k, true) : story(k, true); };
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+    const mo = new MutationObserver(retheme); mo.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+    addEventListener('hashchange', () => route(true));
+    route(true);
+
+    let last = performance.now(), t = 0;
+    const loop = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const e = get(view, cur);
+      if (view === 'story') {
+        const b = BEATS[cur];
+        if (!paused && !ended) {
+          localT += dt; e.update(dt, localT);
+          if (localT > b.dur) { if (cur < BEATS.length - 1) story(cur + 1); else end(); }
+        }
+        const c = b.cam(localT); camera.position.set(...c.p); camera.lookAt(...c.t);
+        const f = Math.min(1, localT / b.dur); const el = document.querySelector(`#prog button[data-k="${cur}"]`); if (el) el.style.setProperty('--f', f);
+      } else {
+        if (camK < 1) { camK = Math.min(1, camK + dt / 1.2); const k = H.ease(camK); camera.position.lerpVectors(camFrom, camTo, k); controls.target.lerpVectors(tgFrom, tgTo, k); }
+        if (!RM) t += dt;
+        e.update(RM ? 0 : dt, t);
+        controls.update();
+      }
+      renderer.render(e.scene, camera);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  };
+}
