@@ -376,6 +376,7 @@ html[data-ui]{--edge:#cdbf9f;--edge2:#b9a888;--slab:linear-gradient(#2a2a2b,#141
 [data-ui] .crumbs li.now span{color:#f4c9a8}
 [data-ui] #app .chip{border-radius:2px}
 [data-ui] .ctl,[data-ui] .foot{background:linear-gradient(transparent,var(--panel) 30%)}
+@media(max-width:800px){[data-ui] .ctl,[data-ui] .foot{background:var(--panel)}}  /* phones: the page scrolls under the stuck buttons, so no see-through fade */
 [data-ui] #toast{border-radius:3px;box-shadow:0 6px 0 var(--edge),var(--lift)}
 /* labels: Instrument Sans, normal case */
 *{text-transform:none!important}
@@ -441,7 +442,7 @@ html[data-ui]{--edge:#cdbf9f;--edge2:#b9a888;--slab:linear-gradient(#2a2a2b,#141
 </section>
 
 <section id="game" class="ui" aria-label="Play the Fog Head: choose a primary and a backup drone for each task">
-  <iframe src="game/index.html?v=13" title="Fog Head game" loading="lazy" allow="fullscreen"></iframe>
+  <iframe src="game/index.html?v=14" title="Fog Head game" loading="lazy" allow="fullscreen"></iframe>
 </section>
 
 <section id="bridge" class="ui" aria-label="Why the swarm needs to decide on its own">
