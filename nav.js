@@ -4,7 +4,29 @@
 {
   const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const app = $('#app'), body = document.body;
-  const toApp = () => app.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'});
+  // smooth, eased wheel/trackpad scrolling (Lenis); touch stays native, reduced motion skips it.
+  // allowNestedScroll lets the story panels scroll on their own; autoToggle pauses it while body.playing hides overflow.
+  // same feel as the abassociates site: duration 1.2 with Lenis's default expo-out ease.
+  // Section pager: one wheel/trackpad gesture = glide to the next (or previous) section and stop there, never skipping one.
+  // A panel that can still scroll that way (story text, concept index) keeps the wheel; momentum is swallowed until it dies down.
+  const secs = ['#hero', '#game', '#bridge', '#app'].map(s => $(s));
+  const canScroll = (n, dy) => { const o = getComputedStyle(n).overflowY; return (o === 'auto' || o === 'scroll') && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0); };
+  let paging = false, quiet = 0;
+  const page = ({deltaY: dy, event: e}) => {
+    if (e.type !== 'wheel' || e.ctrlKey || lenis.isStopped || body.classList.contains('overlay')) return true;
+    if (e.composedPath().some(n => n instanceof HTMLElement && n !== document.documentElement && n !== body && canScroll(n, dy))) return true;
+    e.preventDefault();
+    clearTimeout(quiet); quiet = setTimeout(() => paging = false, 200);  // 200ms without wheel input = the gesture is over
+    if (paging || Math.abs(dy) < 4) return false;
+    const y = lenis.scroll, tops = secs.map(s => s.offsetTop);
+    const i = tops.findLastIndex(t => t <= y + 2), to = dy > 0 ? tops[i + 1] : y > tops[i] + 2 ? tops[i] : tops[i - 1];
+    if (to == null) return false;
+    paging = true; lenis.scrollTo(to, {duration: 1.2, lock: true, force: true});
+    return false;
+  };
+  const lenis = !still && matchMedia('(pointer: fine)').matches && window.Lenis ? new Lenis({autoRaf: true, duration: 1.2, allowNestedScroll: true, autoToggle: true, virtualScroll: d => page(d)}) : null;
+  const go = (t, smooth = true) => lenis ? lenis.scrollTo(t, {immediate: !smooth, force: true}) : t === 0 ? scrollTo({top: 0, behavior: still || !smooth ? 'auto' : 'smooth'}) : t.scrollIntoView({behavior: still || !smooth ? 'auto' : 'smooth', block: 'start'});
+  const toApp = () => go(app);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   // ---- overlays (menu, machine view): one open at a time; body.overlay tells core.js to ignore arrow keys
@@ -23,17 +45,17 @@
     if (t.dataset.beat != null) beat(+t.dataset.beat);
     else if (t.dataset.concept) concept(t.dataset.concept);
     else if (t.dataset.concepts != null) concepts();
-    else { close(); scrollTo({top: 0, behavior: still ? 'auto' : 'smooth'}); }
+    else { close(); go(0); }
   });
   $('#toStory').addEventListener('click', toApp);
   $('#toIndex').addEventListener('click', close);
   $('#bridgeHint').onclick = toApp;
-  $('#scrollHint').onclick = () => $('#game').scrollIntoView({behavior: still ? 'auto' : 'smooth'});
+  $('#scrollHint').onclick = () => go($('#game'));
   addEventListener('message', e => {
     if (e.source !== $('#game iframe').contentWindow) return;
     if (e.data === 'start-story') { document.body.classList.remove('playing'); beat(0); }
-    if (e.data === 'skip-game') $('#bridge').scrollIntoView({behavior: still ? 'auto' : 'smooth'});
-    if (e.data.state) { const on = e.data.state !== 'tent'; if (on) $('#game').scrollIntoView(); document.body.classList.toggle('playing', on); }
+    if (e.data === 'skip-game') go($('#bridge'));
+    if (e.data.state) { const on = e.data.state !== 'tent'; if (on) go($('#game'), false); document.body.classList.toggle('playing', on); }
   });
 
   // ---- which section is on screen (drives the terminal and the active link)
@@ -135,5 +157,5 @@
 
   // ---- a deep link to a beat or concept skips the hero
   const h = location.hash.slice(1);
-  if (h && (BEATS.some(b => b.id === h) || CH.some(c => c.id === h))) app.scrollIntoView();
+  if (h && (BEATS.some(b => b.id === h) || CH.some(c => c.id === h))) go(app, false);
 }
