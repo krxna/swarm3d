@@ -596,7 +596,11 @@ function declutter() {
     const el = lbl[i];
     if (el.style.display === 'none' || el.style.visibility === 'hidden') continue;
     const w = el.offsetWidth, h = el.offsetHeight, ax = parseFloat(el.style.left), ay = parseFloat(el.style.top), down = el.classList.contains('below');
-    let dx = tbl && ay - 34 - h < tbl.bottom && ax + w / 2 > tbl.left - pad ? tbl.left - pad - (ax + w / 2) : 0;
+    const under = tbl && ay - 34 - h < tbl.bottom && ax + w / 2 > tbl.left - pad;
+    el.style.opacity = under && i !== 6 && tbl.left - 2 * pad < w ? 0 : '';   // phones: no room beside the full-width table, and the table already lists it
+    if (el.style.opacity === '0') continue;
+    let dx = under ? tbl.left - pad - (ax + w / 2) : 0;
+    dx = Math.max(pad - (ax - w / 2), Math.min(innerWidth - pad - (ax + w / 2), dx));   // keep the whole tag on screen (narrow phones)
     let lift = 0, r, o;
     for (let n = 0; n < 8; n++) {
       const top = down ? ay + 34 + lift : ay - 34 - lift - h;
