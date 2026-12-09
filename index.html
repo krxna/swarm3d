@@ -305,7 +305,11 @@ body.overlay .navwrap{filter:blur(6px);opacity:.35}
 #game{position:relative;box-sizing:border-box;height:100vh;height:100svh;min-height:640px;padding-top:80px;background:#0b0805}  /* top 80px: room for the navbar, so it never covers the game */
 #game iframe{display:block;width:100%;height:100%;border:0}
 /* snap to whole sections so the navbar gap above the story panels is never seen mid-scroll */
-html{scroll-snap-type:y mandatory}#hero,#game,#app{scroll-snap-align:start}
+html{scroll-snap-type:y mandatory}#hero,#game,#bridge,#app{scroll-snap-align:start}
+/* after the game: same text as the game's end screen, for visitors who skip it */
+#bridge{position:relative;box-sizing:border-box;min-height:100vh;min-height:100svh;padding:100px 8.5vw 90px;background:linear-gradient(#121212 82%,#1e1e1e);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#bridge p{font:500 18px/1.45 var(--g);color:#c9c8c3;max-width:58ch;margin:0 0 14px;text-wrap:pretty}
+#bridge h2{font:400 clamp(30px,3.4vw,54px)/1.04 var(--g);color:var(--txt);letter-spacing:-.035em;max-width:22ch;margin:22px 0 0;text-wrap:balance}
 @media(max-width:800px){html{scroll-snap-type:y proximity}}
 /* playing the game: the page stays put on it */
 html:has(body.playing){overflow:hidden}
@@ -434,9 +438,16 @@ html[data-ui]{--edge:#cdbf9f;--edge2:#b9a888;--slab:linear-gradient(#2a2a2b,#141
 </section>
 
 <section id="game" class="ui" aria-label="Play the Fog Head: choose a primary and a backup drone for each task">
-  <iframe src="game/index.html?v=10" title="Fog Head game" loading="lazy" allow="fullscreen"></iframe>
+  <iframe src="game/index.html?v=11" title="Fog Head game" loading="lazy" allow="fullscreen"></iframe>
 </section>
 
+<section id="bridge" class="ui" aria-label="Why the swarm needs to decide on its own">
+  <p>Every time a task comes in, someone has to decide. Which drone has enough battery? Which one can get the job done in time? Which one can be trusted as a backup?</p>
+  <p>Now imagine doing this in the middle of a disaster, with hundreds of sensors sending in tasks, drones constantly moving, batteries running low and communication links failing. Some of these tasks need a response within just 150 milliseconds.</p>
+  <p>We need a system that can make these decisions on its own, learn from experience and get better at handling situations it hasn’t seen before. But being intelligent isn’t enough. It also needs to be fast. After all, even the best decision is of little use if it comes too late.</p>
+  <h2>So how do we teach a swarm of drones to make good decisions under pressure?</h2>
+  <button class="hint" id="bridgeHint">SCROLL FOR MORE</button>
+</section>
 
 <div id="app" data-view="story">
   <div id="stage"><div class="stage-h"><span id="stageL">Simulation</span><span id="stageR"></span><button id="reset" hidden>Reset view</button></div></div>

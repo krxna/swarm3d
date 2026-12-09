@@ -128,7 +128,7 @@ export function explain(g) {
   } else what = `${M} SENT THE ANSWER BACK ON ITS OWN. BACKUP ${B} WASN’T NEEDED.`;
   what += ' DRONES THAT DIDN’T WORK ON THIS JOB RECOVERED 10% BATTERY (A GAME SIMPLIFICATION).';
   const verdict = r.matched ? 'SAME PICKS AS YOU.' : r.swapped ? 'SAME DRONES, OPPOSITE ROLES.' : r.onTime ? 'YOUR PICKS WORKED TOO.' : 'DIFFERENT PICKS THIS TIME.';
-  const fog = `THE FOG HEAD’S RULE CHOOSES MAIN D${r.fog[0] + 1}, BACKUP D${r.fog[1] + 1} (THE FASTEST DRONE WITH ENOUGH BATTERY, THEN THE NEXT FASTEST). ${verdict}`;
+  const fog = `A SIMPLE RULE WOULD PICK D${r.fog[0] + 1} AS MAIN AND D${r.fog[1] + 1} AS BACKUP (THE FASTEST DRONE WITH ENOUGH BATTERY, FOLLOWED BY THE NEXT FASTEST ELIGIBLE DRONE). ${verdict}`;
   return [head, what, fog];
 }
 

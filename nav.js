@@ -27,10 +27,12 @@
   });
   $('#toStory').addEventListener('click', toApp);
   $('#toIndex').addEventListener('click', close);
+  $('#bridgeHint').onclick = toApp;
   $('#scrollHint').onclick = () => $('#game').scrollIntoView({behavior: still ? 'auto' : 'smooth'});
   addEventListener('message', e => {
     if (e.source !== $('#game iframe').contentWindow) return;
     if (e.data === 'start-story') { document.body.classList.remove('playing'); beat(0); }
+    if (e.data === 'skip-game') $('#bridge').scrollIntoView({behavior: still ? 'auto' : 'smooth'});
     if (e.data.state) { const on = e.data.state !== 'tent'; if (on) $('#game').scrollIntoView(); document.body.classList.toggle('playing', on); }
   });
 
