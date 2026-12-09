@@ -595,11 +595,14 @@ function declutter() {
   for (const i of order) {
     const el = lbl[i];
     if (el.style.display === 'none' || el.style.visibility === 'hidden') continue;
-    const w = el.offsetWidth, h = el.offsetHeight, ax = parseFloat(el.style.left), ay = parseFloat(el.style.top), down = el.classList.contains('below');
+    const w = el.offsetWidth, h = el.offsetHeight, ax = parseFloat(el.style.left), ay = parseFloat(el.style.top);
+    let down = el.classList.contains('below');
     const under = tbl && ay - 34 - h < tbl.bottom && ax + w / 2 > tbl.left - pad;
-    el.style.opacity = under && i !== 6 && tbl.left - 2 * pad < w ? 0 : '';   // phones: no room beside the full-width table, and the table already lists it
+    const cramped = under && tbl.left - 2 * pad < w;   // phones: no room beside the full-width table
+    if (cramped && i === 6) { el.classList.add('below'); down = true; }   // the sensor tag hangs below its sensor instead
+    el.style.opacity = cramped && i !== 6 ? 0 : '';   // a drone's tag can go: the table already lists it
     if (el.style.opacity === '0') continue;
-    let dx = under ? tbl.left - pad - (ax + w / 2) : 0;
+    let dx = under && !cramped ? tbl.left - pad - (ax + w / 2) : 0;
     dx = Math.max(pad - (ax - w / 2), Math.min(innerWidth - pad - (ax + w / 2), dx));   // keep the whole tag on screen (narrow phones)
     let lift = 0, r, o;
     for (let n = 0; n < 8; n++) {
@@ -608,6 +611,7 @@ function declutter() {
       if (i === 6 || !(o = hit(r))) break;
       lift += down ? o.bottom + pad - r.top + 1 : r.bottom - (o.top - pad) + 1;
     }
+    if (i !== 6 && tbl && tbl.left - 2 * pad < w && r.top < tbl.bottom && r.bottom > tbl.top) { el.style.opacity = 0; continue; }   // lifted up into the table: hide it too
     placed.push(r);
     el._lift = (el._lift ?? lift) + (lift - (el._lift ?? lift)) * .25;   // ease so tags don't jump while drones bob
     el.style.setProperty('--dx', dx + 'px'); el.style.setProperty('--lift', el._lift + 'px');
