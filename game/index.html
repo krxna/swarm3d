@@ -79,6 +79,33 @@ body:not(.s-tent):not(.s-zoom) .tip{opacity:0}
 #endCard small{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:#e2683c;margin-bottom:28px}
 #endCard p{font:500 17px/1.55 var(--f);color:#c9c8c3;max-width:620px;margin:0 0 16px;text-wrap:pretty}
 #endCard h1{font:400 clamp(26px,2.7vw,46px)/1.08 var(--f);letter-spacing:-.035em;max-width:820px;margin:22px 0 30px;text-shadow:0 2px 30px rgba(0,0,0,.6);text-wrap:balance}
+.end #endCard{justify-content:safe center}  /* safe: a card taller than the screen scrolls from its top instead of being cut off */
+/* phones: full-width copy, HUD stacked top to bottom (back, status, drone list, instructions), the 3D scene between */
+@media (max-width:700px){
+  .copy{left:6vw;right:6vw;top:7vh;max-width:none}
+  .copy h1{font-size:25px;margin:10px 0 0}
+  .copy p{display:none}  /* the intro card says the same before play starts */
+  .tip{bottom:48px;white-space:nowrap;letter-spacing:.18em;font-size:11px}
+  #skip{bottom:14px;white-space:nowrap}
+  .back{left:8px;top:8px;padding:7px 12px}
+  #hud .top{left:8px;right:8px;top:50px;transform:none;justify-content:space-between;gap:8px;padding:7px 10px;font-size:10px;letter-spacing:.06em}
+  #hud .top>span:first-child{display:none}
+  #hud.intro .top{display:none}
+  #list{left:8px;right:8px;top:92px;width:auto}
+  #list .hd,#list .row{grid-template-columns:40px 1fr 1fr;gap:8px;padding:0 10px}
+  #list .hd{height:24px}
+  #list .row{height:38px}
+  #list .id,#list .ms{font-size:13px}
+  #bottom{left:8px;right:8px;bottom:8px;width:auto;transform:none;padding:10px 12px}
+  #say{font-size:13px}
+  #sub{font-size:11px;line-height:1.4}
+  .card{width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;padding:20px 18px}
+  .card h2{font-size:21px}
+  .card p{font-size:13px;line-height:1.5}
+  #endCard{padding:56px 6vw 24px;max-height:none}
+  #endCard p{font-size:15px}
+  #endCard button{margin-top:8px}
+}
 </style>
 </head>
 <body class="s-tent">
@@ -422,7 +449,7 @@ let anim = null;   // {from:{pos,q,fov}, to, t, dur, done}
 const pose = () => ({ pos: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov });
 const go = (to, dur, done) => { anim = { from: pose(), to, t: 0, dur, done }; };
 // high strategy angle: drones are read against the dark ground, not against the fire
-const FIELD_VIEW = () => { const pos = new THREE.Vector3(0, 38, 9); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, new THREE.Vector3(0, 0, -29), new THREE.Vector3(0, 1, 0))), fov: 52 }; };
+const FIELD_VIEW = () => { const pos = new THREE.Vector3(0, 38, 9); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, new THREE.Vector3(0, 0, -29), new THREE.Vector3(0, 1, 0))), fov: Math.max(52, THREE.MathUtils.radToDeg(2 * Math.atan(.5 / camera.aspect))) }; };   // portrait: widen so the whole swarm still fits across
 const DOOR = () => { const pos = b2t(0, 1.9, .95); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, b2t(0, 8, 1.2), new THREE.Vector3(0, 1, 0))), fov: 62 }; };
 const STEP_OUT = () => { const pos = new THREE.Vector3(0, 1.7, -3); return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, new THREE.Vector3(0, 4, -40), new THREE.Vector3(0, 1, 0))), fov: 62 }; };
 
@@ -461,6 +488,8 @@ $('rows').addEventListener('click', e => { const r = e.target.closest('.row'); i
 let hoverRow = -1, hover3d = -1; const hotId = () => hoverRow >= 0 ? hoverRow : hover3d;
 $('rows').addEventListener('pointerover', e => { const r = e.target.closest('.row'); hoverRow = r ? +r.dataset.id : -1; });
 $('rows').addEventListener('pointerleave', () => hoverRow = -1);
+// in the tent, the wheel belongs to the page: hand it to the parent's section pager instead of letting it nudge the page
+addEventListener('wheel', e => { if (top !== self && state === 'tent') { e.preventDefault(); parent.postMessage({ wheel: e.deltaY }, location.origin); } }, { passive: false });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return $('back').click();
   if (state !== 'field') return;

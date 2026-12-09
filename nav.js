@@ -7,32 +7,7 @@
   // smooth, eased wheel/trackpad scrolling (Lenis); touch stays native, reduced motion skips it.
   // allowNestedScroll lets the story panels scroll on their own; autoToggle pauses it while body.playing hides overflow.
   // same feel as the abassociates site: duration 1.2 with Lenis's default expo-out ease.
-  // Section pager: one wheel/trackpad gesture = glide to the next (or previous) section and stop there, never skipping one.
-  // A section taller than the window (short laptop, narrow window) scrolls inside itself first and stops at its edge.
-  // A panel that can still scroll that way (story text, concept index) keeps the wheel; momentum is swallowed until it dies down.
-  const secs = ['#hero', '#game', '#bridge', '#app'].map(s => $(s));
-  const canScroll = (n, dy) => { const o = getComputedStyle(n).overflowY; return (o === 'auto' || o === 'scroll') && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0); };
-  let mode = '', quiet = 0, last = 0;  // per gesture: 'free' (scrolling inside a tall section) or 'page' (gliding to a section edge)
-  const page = ({deltaY: dy, event: e}) => {
-    if (e.type !== 'wheel' || e.ctrlKey || lenis.isStopped || body.classList.contains('overlay')) return true;
-    if (e.composedPath().some(n => n instanceof HTMLElement && n !== document.documentElement && n !== body && canScroll(n, dy))) return true;
-    e.preventDefault();
-    clearTimeout(quiet); quiet = setTimeout(() => mode = '', 200);  // 200ms without wheel input = the gesture is over
-    // or: the glide has settled and the deltas jump back up. Momentum only decays, so a rise is a fresh swipe that
-    // began before the last one's momentum died; without this, quick repeated swipes are swallowed indefinitely.
-    const a = Math.abs(dy); if (mode && !lenis.isScrolling && a > last * 1.5 + 2) mode = ''; last = a;
-    if (mode === 'page' || !dy) return false;
-    const vh = innerHeight, y = lenis.targetScroll, tops = secs.map(s => s.offsetTop), bots = secs.map(s => s.offsetTop + s.offsetHeight);
-    const i = Math.max(0, tops.findLastIndex(t => t <= y + 2)), lo = tops[i], hi = Math.max(lo, bots[i] - vh);  // [lo, hi]: scroll range that shows section i
-    if (mode === 'free' || hi > lo + 2 && (dy > 0 ? y < hi - 2 : y > lo + 2)) {
-      mode = 'free'; lenis.scrollTo(Math.min(hi, Math.max(lo, y + dy)), {duration: 1.2}); return false;
-    }
-    mode = 'page';
-    const to = dy > 0 ? tops[i + 1] : y > lo + 2 ? lo : i > 0 ? Math.max(tops[i - 1], bots[i - 1] - vh) : null;
-    if (to != null) lenis.scrollTo(to, {duration: 1.2, lock: true, force: true});
-    return false;
-  };
-  const lenis = !still && matchMedia('(pointer: fine)').matches && window.Lenis ? new Lenis({autoRaf: true, duration: 1.2, allowNestedScroll: true, autoToggle: true, virtualScroll: d => page(d)}) : null;
+  const lenis = !still && matchMedia('(pointer: fine)').matches && window.Lenis ? new Lenis({autoRaf: true, duration: 1.2, allowNestedScroll: true, autoToggle: true}) : null;
   const go = (t, smooth = true) => lenis ? lenis.scrollTo(t, {immediate: !smooth, force: true}) : t === 0 ? scrollTo({top: 0, behavior: still || !smooth ? 'auto' : 'smooth'}) : t.scrollIntoView({behavior: still || !smooth ? 'auto' : 'smooth', block: 'start'});
   const toApp = () => go(app);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -63,6 +38,7 @@
     if (e.source !== $('#game iframe').contentWindow) return;
     if (e.data === 'start-story') { document.body.classList.remove('playing'); beat(0); }
     if (e.data === 'skip-game') go($('#bridge'));
+    if (e.data.wheel != null) lenis ? dispatchEvent(new WheelEvent('wheel', {deltaY: e.data.wheel})) : scrollBy(0, e.data.wheel);  // wheel over the game, forwarded from the iframe
     if (e.data.state) { const on = e.data.state !== 'tent'; if (on) go($('#game'), false); document.body.classList.toggle('playing', on); }
   });
 
