@@ -8,20 +8,25 @@
   // allowNestedScroll lets the story panels scroll on their own; autoToggle pauses it while body.playing hides overflow.
   // same feel as the abassociates site: duration 1.2 with Lenis's default expo-out ease.
   // Section pager: one wheel/trackpad gesture = glide to the next (or previous) section and stop there, never skipping one.
+  // A section taller than the window (short laptop, narrow window) scrolls inside itself first and stops at its edge.
   // A panel that can still scroll that way (story text, concept index) keeps the wheel; momentum is swallowed until it dies down.
   const secs = ['#hero', '#game', '#bridge', '#app'].map(s => $(s));
   const canScroll = (n, dy) => { const o = getComputedStyle(n).overflowY; return (o === 'auto' || o === 'scroll') && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0); };
-  let paging = false, quiet = 0;
+  let mode = '', quiet = 0;  // per gesture: 'free' (scrolling inside a tall section) or 'page' (gliding to a section edge)
   const page = ({deltaY: dy, event: e}) => {
     if (e.type !== 'wheel' || e.ctrlKey || lenis.isStopped || body.classList.contains('overlay')) return true;
     if (e.composedPath().some(n => n instanceof HTMLElement && n !== document.documentElement && n !== body && canScroll(n, dy))) return true;
     e.preventDefault();
-    clearTimeout(quiet); quiet = setTimeout(() => paging = false, 200);  // 200ms without wheel input = the gesture is over
-    if (paging || Math.abs(dy) < 4) return false;
-    const y = lenis.scroll, tops = secs.map(s => s.offsetTop);
-    const i = tops.findLastIndex(t => t <= y + 2), to = dy > 0 ? tops[i + 1] : y > tops[i] + 2 ? tops[i] : tops[i - 1];
-    if (to == null) return false;
-    paging = true; lenis.scrollTo(to, {duration: 1.2, lock: true, force: true});
+    clearTimeout(quiet); quiet = setTimeout(() => mode = '', 200);  // 200ms without wheel input = the gesture is over
+    if (mode === 'page' || !dy) return false;
+    const vh = innerHeight, y = lenis.targetScroll, tops = secs.map(s => s.offsetTop), bots = secs.map(s => s.offsetTop + s.offsetHeight);
+    const i = Math.max(0, tops.findLastIndex(t => t <= y + 2)), lo = tops[i], hi = Math.max(lo, bots[i] - vh);  // [lo, hi]: scroll range that shows section i
+    if (mode === 'free' || hi > lo + 2 && (dy > 0 ? y < hi - 2 : y > lo + 2)) {
+      mode = 'free'; lenis.scrollTo(Math.min(hi, Math.max(lo, y + dy)), {duration: 1.2}); return false;
+    }
+    mode = 'page';
+    const to = dy > 0 ? tops[i + 1] : y > lo + 2 ? lo : i > 0 ? Math.max(tops[i - 1], bots[i - 1] - vh) : null;
+    if (to != null) lenis.scrollTo(to, {duration: 1.2, lock: true, force: true});
     return false;
   };
   const lenis = !still && matchMedia('(pointer: fine)').matches && window.Lenis ? new Lenis({autoRaf: true, duration: 1.2, allowNestedScroll: true, autoToggle: true, virtualScroll: d => page(d)}) : null;

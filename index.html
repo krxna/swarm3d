@@ -183,7 +183,7 @@ h2{font:600 11.5px/1.3 var(--mono);letter-spacing:0;text-transform:uppercase;col
 @media(max-width:800px){
   html,body{height:auto}
   #app{height:auto;display:flex;flex-direction:column}
-  #c,#app[data-view=concept] #c{position:relative;height:56svh;width:100%}
+  #c,#app[data-view=concept] #c{position:relative;inset:auto;height:56svh;width:100%}
   #placard,#concept{position:static;width:auto;max-height:none;overflow:visible;border-radius:0;box-shadow:none;border-width:1px 0 0}
   #lessons{position:static;padding:12px 16px}#lessons>small{display:none}
   #prog{grid-template-columns:repeat(5,minmax(120px,1fr));overflow-x:auto}
@@ -306,13 +306,12 @@ body.overlay .navwrap{filter:blur(6px);opacity:.35}
 #game{position:relative;box-sizing:border-box;height:100vh;height:100svh;min-height:640px;padding-top:80px;background:#0b0805}  /* top 80px: room for the navbar, so it never covers the game */
 #game iframe{display:block;width:100%;height:100%;border:0}
 /* snap to whole sections so the navbar gap above the story panels is never seen mid-scroll */
-html{scroll-snap-type:y mandatory}#hero,#game,#bridge,#app{scroll-snap-align:start}
+html{scroll-snap-type:y mandatory}#hero,#game,#bridge,#app{scroll-snap-align:start;scroll-snap-stop:always}  /* touch: stop at every section, even on a hard swipe */
 html.lenis{scroll-snap-type:none}  /* smooth scroll on: the section pager in nav.js does the snapping */
 /* after the game: same text as the game's end screen, for visitors who skip it */
 #bridge{position:relative;box-sizing:border-box;min-height:100vh;min-height:100svh;padding:100px 8.5vw 90px;background:linear-gradient(#121212 82%,#1e1e1e);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 #bridge p{font:500 18px/1.45 var(--g);color:#c9c8c3;max-width:58ch;margin:0 0 14px;text-wrap:pretty}
 #bridge h2{font:400 clamp(30px,3.4vw,54px)/1.04 var(--g);color:var(--txt);letter-spacing:-.035em;max-width:22ch;margin:22px 0 0;text-wrap:balance}
-@media(max-width:800px){html{scroll-snap-type:y proximity}}
 /* playing the game: the page stays put on it */
 html:has(body.playing){overflow:hidden}
 @media (prefers-reduced-motion:reduce){.track,.neon,.hint::after{animation:none}.sheet .hang,.glow::before,.term .cur{animation:none}}
@@ -534,7 +533,7 @@ html[data-ui]{--edge:#cdbf9f;--edge2:#b9a888;--slab:linear-gradient(#2a2a2b,#141
 <script charset="utf-8" src="story.js?v=6"></script>
 <script charset="utf-8" src="flyover.js?v=6"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
-<script charset="utf-8" src="nav.js?v=11"></script>
+<script charset="utf-8" src="nav.js?v=12"></script>
 <script>
 {
   const start = () => APP.boot();
