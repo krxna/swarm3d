@@ -183,7 +183,7 @@ h2{font:600 11.5px/1.3 var(--mono);letter-spacing:0;text-transform:uppercase;col
 @media(max-width:800px){
   html,body{height:auto}
   #app{height:auto;display:flex;flex-direction:column}
-  #c,#app[data-view=concept] #c{position:relative;inset:auto;height:56svh;width:100%}
+  #c,#app[data-view=concept] #c{position:relative;inset:auto;height:56svh;width:100%;touch-action:pan-y}  /* vertical swipes scroll the page; sideways drags still turn the scene */
   #placard,#concept{position:static;width:auto;max-height:none;overflow:visible;border-radius:0;box-shadow:none;border-width:1px 0 0}
   #lessons{position:static;padding:12px 16px}#lessons>small{display:none}
   #prog{grid-template-columns:repeat(5,minmax(120px,1fr));overflow-x:auto}
@@ -533,7 +533,7 @@ html[data-ui]{--edge:#cdbf9f;--edge2:#b9a888;--slab:linear-gradient(#2a2a2b,#141
 <script charset="utf-8" src="story.js?v=6"></script>
 <script charset="utf-8" src="flyover.js?v=6"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
-<script charset="utf-8" src="nav.js?v=12"></script>
+<script charset="utf-8" src="nav.js?v=13"></script>
 <script>
 {
   const start = () => APP.boot();

@@ -12,12 +12,15 @@
   // A panel that can still scroll that way (story text, concept index) keeps the wheel; momentum is swallowed until it dies down.
   const secs = ['#hero', '#game', '#bridge', '#app'].map(s => $(s));
   const canScroll = (n, dy) => { const o = getComputedStyle(n).overflowY; return (o === 'auto' || o === 'scroll') && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0); };
-  let mode = '', quiet = 0;  // per gesture: 'free' (scrolling inside a tall section) or 'page' (gliding to a section edge)
+  let mode = '', quiet = 0, last = 0;  // per gesture: 'free' (scrolling inside a tall section) or 'page' (gliding to a section edge)
   const page = ({deltaY: dy, event: e}) => {
     if (e.type !== 'wheel' || e.ctrlKey || lenis.isStopped || body.classList.contains('overlay')) return true;
     if (e.composedPath().some(n => n instanceof HTMLElement && n !== document.documentElement && n !== body && canScroll(n, dy))) return true;
     e.preventDefault();
     clearTimeout(quiet); quiet = setTimeout(() => mode = '', 200);  // 200ms without wheel input = the gesture is over
+    // or: the glide has settled and the deltas jump back up. Momentum only decays, so a rise is a fresh swipe that
+    // began before the last one's momentum died; without this, quick repeated swipes are swallowed indefinitely.
+    const a = Math.abs(dy); if (mode && !lenis.isScrolling && a > last * 1.5 + 2) mode = ''; last = a;
     if (mode === 'page' || !dy) return false;
     const vh = innerHeight, y = lenis.targetScroll, tops = secs.map(s => s.offsetTop), bots = secs.map(s => s.offsetTop + s.offsetHeight);
     const i = Math.max(0, tops.findLastIndex(t => t <= y + 2)), lo = tops[i], hi = Math.max(lo, bots[i] - vh);  // [lo, hi]: scroll range that shows section i
